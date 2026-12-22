@@ -19,7 +19,7 @@ describe('groundHeight', () => {
 
 describe('collide', () => {
   it('le mur bloque', () => {
-    const r = collide(one, { x: 0, y: 5, z: -14 }, at(0, 5, -16));
+    const r = collide(one, { x: 0, y: 5, z: -13 }, at(0, 5, -16));
     expect(inside(one.buildings[0], r.pos.x, r.pos.z)).toBe(false);
   });
   it('le piqué se pose sur le toit', () => {
@@ -28,6 +28,23 @@ describe('collide', () => {
   it('le survol reste libre', () => {
     const next = at(0, 30, -20);
     expect(collide(one, { x: 0, y: 30, z: -14 }, next)).toEqual(next);
+  });
+});
+
+describe('collide contre un mur', () => {
+  // Mur sud de l'immeuble en z = -15.
+  it('glisse le long du mur au lieu de se figer', () => {
+    const r = collide(one, { x: 0, y: 5, z: -13.9 }, at(0.5, 5, -14.05));
+    expect(r.pos.x).toBe(0.5);
+    expect(r.pos.z).toBe(-13.9);
+  });
+  it('garde le corps hors du mur', () => {
+    const r = collide(one, { x: 0, y: 5, z: -13.9 }, at(0, 5, -14.2));
+    expect(r.pos.z).toBeGreaterThanOrEqual(-14);
+  });
+  it('s’arrête dans un coin', () => {
+    const r = collide(one, { x: 6.1, y: 5, z: -13.9 }, at(5.9, 5, -14.1));
+    expect(Math.abs(r.pos.x) > 6 || r.pos.z > -14).toBe(true);
   });
 });
 

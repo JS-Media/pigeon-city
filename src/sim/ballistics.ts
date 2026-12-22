@@ -1,4 +1,4 @@
-import type { Pigeon, Target, Vec3, World } from './types';
+import type { Part, Pigeon, Vec3, World } from './types';
 import { groundHeight } from './world';
 
 export const GRAVITY = 9.8;
@@ -20,13 +20,15 @@ const lerp = (a: Vec3, b: Vec3, t: number): Vec3 => ({
   z: a.z + (b.z - a.z) * t,
 });
 
-/** Premier instant t de [0, 1] où le segment a→b entre dans le cylindre de la cible, sinon null. */
-function enterTarget(a: Vec3, b: Vec3, c: Target): number | null {
+/** Premier instant t de [0, 1] où le segment a→b entre dans un cylindre vertical, sinon null. */
+function enterCylinder(
+  a: Vec3, b: Vec3, center: Vec3, { radius, from, to }: Part,
+): number | null {
   // Intervalle de t à l'intérieur du disque.
   const dx = b.x - a.x, dz = b.z - a.z;
-  const ox = a.x - c.pos.x, oz = a.z - c.pos.z;
+  const ox = a.x - center.x, oz = a.z - center.z;
   const A = dx * dx + dz * dz;
-  const C = ox * ox + oz * oz - c.radius * c.radius;
+  const C = ox * ox + oz * oz - radius * radius;
   let t0 = 0, t1 = 1;
   if (A === 0) {
     if (C > 0) return null;
@@ -37,9 +39,9 @@ function enterTarget(a: Vec3, b: Vec3, c: Target): number | null {
     t0 = Math.max(t0, (-B - Math.sqrt(disc)) / (2 * A));
     t1 = Math.min(t1, (-B + Math.sqrt(disc)) / (2 * A));
   }
-  // Intervalle de t entre le pied et le sommet.
+  // Intervalle de t entre le bas et le haut.
   const dy = b.y - a.y;
-  const bottom = c.pos.y, top = c.pos.y + c.height;
+  const bottom = center.y + from, top = center.y + to;
   if (dy === 0) {
     if (a.y < bottom || a.y > top) return null;
   } else {
@@ -50,6 +52,8 @@ function enterTarget(a: Vec3, b: Vec3, c: Target): number | null {
   return t0 <= t1 ? t0 : null;
 }
 
+const BASIN: Part = { radius: 1.6, from: 0, to: 0.57 };
+
 export function stepDrop(
   d: Dropping, wind: Vec3, dt: number, w: World,
 ): { drop: Dropping; hit: Hit | null } {
@@ -57,12 +61,18 @@ export function stepDrop(
   const pos = { x: d.pos.x + vel.x * dt, y: d.pos.y + vel.y * dt, z: d.pos.z + vel.z * dt };
   const drop = { pos, vel };
 
-  let first: { t: number; id: number } | null = null;
-  for (const target of w.targets) {
-    const t = enterTarget(d.pos, pos, target);
-    if (t !== null && (!first || t < first.t)) first = { t, id: target.id };
+  let first: { t: number; id: number | null } | null = null;
+  const test = (center: Vec3, part: Part, id: number | null) => {
+    const t = enterCylinder(d.pos, pos, center, part);
+    if (t !== null && (!first || t < first.t)) first = { t, id };
+  };
+  for (const c of w.targets) {
+    for (const part of c.parts ?? [{ radius: c.radius, from: 0, to: c.height }]) test(c.pos, part, c.id);
   }
-  if (first) return { drop, hit: { point: lerp(d.pos, pos, first.t), targetId: first.id } };
+  for (const f of w.fountains) test(f, BASIN, null);
+  // TypeScript ne suit pas les affectations faites dans `test`.
+  const found = first as { t: number; id: number | null } | null;
+  if (found) return { drop, hit: { point: lerp(d.pos, pos, found.t), targetId: found.id } };
 
   const h = groundHeight(w, pos.x, pos.z);
   if (pos.y > h) return { drop, hit: null };

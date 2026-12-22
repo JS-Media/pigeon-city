@@ -4,6 +4,8 @@ import type { GameState } from '../sim/game';
 import { FLIGHT } from '../sim/flight';
 import type { Hit } from '../sim/ballistics';
 import { groundHeight } from '../sim/world';
+import { CAMERA, cameraPitch } from './camera';
+import { GROUND_HALF } from './ground';
 import { createBuilding, createCrumbs, createFountain, createPigeon, createTarget, mesh } from './models';
 
 export function createScene(canvas: HTMLCanvasElement, state: GameState) {
@@ -12,7 +14,7 @@ export function createScene(canvas: HTMLCanvasElement, state: GameState) {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x9fd8ff);
   scene.fog = new THREE.Fog(0x9fd8ff, 120, 320);
-  const camera = new THREE.PerspectiveCamera(65, 1, 0.1, 600);
+  const camera = new THREE.PerspectiveCamera(CAMERA.fov, 1, 0.1, 600);
 
   scene.add(new THREE.HemisphereLight(0xdff3ff, 0x6b705c, 1.6));
   const sun = new THREE.DirectionalLight(0xfff1d6, 2);
@@ -31,7 +33,7 @@ export function createScene(canvas: HTMLCanvasElement, state: GameState) {
     m.castShadow = false;
     scene.add(m);
   };
-  flat(size + 40, size + 40, 0xcbc0b0, 0, -0.08, 0);
+  flat(GROUND_HALF * 2, GROUND_HALF * 2, 0xcbc0b0, 0, -0.08, 0);
   flat(72, 72, 0x95d5b2, 0, -0.05, 0);
   for (const v of [-40, 0, 40]) {
     flat(8, size, 0x495057, v, -0.02, 0);
@@ -68,6 +70,7 @@ export function createScene(canvas: HTMLCanvasElement, state: GameState) {
   const splats = new Map<Hit, THREE.Mesh>();
   let time = 0;
   let placed = false;
+  let pitch = 0;
 
   function resize() {
     const w = window.innerWidth, h = window.innerHeight;
@@ -87,20 +90,23 @@ export function createScene(canvas: HTMLCanvasElement, state: GameState) {
     pigeon.wings[1].rotation.z = flap;
 
     // Caméra derrière le pigeon, rapprochée si un immeuble la gêne.
-    let back = 7;
+    let back: number = CAMERA.back;
     const behind = () => ({ x: p.pos.x + Math.sin(p.yaw) * back, z: p.pos.z + Math.cos(p.yaw) * back });
-    const height = p.pos.y + 3;
+    const height = p.pos.y + CAMERA.up;
     while (back > 1 && groundHeight(s.world, behind().x, behind().z) > height - 0.5) back -= 0.5;
     const goal = new THREE.Vector3(behind().x, height, behind().z);
-    if (!placed || back < 7) camera.position.copy(goal);
+    if (!placed || back < CAMERA.back) camera.position.copy(goal);
     else camera.position.lerp(goal, 1 - Math.exp(-8 * dt));
+
+    const aim = predictImpact(p, s.wind, s.world);
+    const wanted = cameraPitch(camera.position, p.pos, aim);
+    pitch = placed ? pitch + (wanted - pitch) * (1 - Math.exp(-8 * dt)) : wanted;
     placed = true;
-    camera.lookAt(p.pos.x - Math.sin(p.yaw) * 6, p.pos.y - 1.5, p.pos.z - Math.cos(p.yaw) * 6);
+    camera.rotation.set(-pitch, p.yaw, 0, 'YXZ');
 
     sun.position.set(p.pos.x + 60, 120, p.pos.z + 40);
     sun.target.position.set(p.pos.x, 0, p.pos.z);
 
-    const aim = predictImpact(p, s.wind, s.world);
     reticle.position.set(aim.x, aim.y + 0.1, aim.z);
 
     while (drops.length < s.drops.length) {

@@ -1,11 +1,26 @@
 import type { Box, Pigeon, Target, TargetKind, Vec3, World } from './types';
 
-const SIZES: Record<TargetKind, { radius: number; height: number }> = {
+const SIZES: Record<TargetKind, Pick<Target, 'radius' | 'height' | 'parts'>> = {
   personne: { radius: 0.5, height: 1.8 },
-  voiture: { radius: 1.6, height: 1.5 },
-  arbre: { radius: 2, height: 6 },
-  monument: { radius: 3, height: 14 },
+  voiture: {
+    radius: 1.3, height: 1.5,
+    parts: [{ radius: 1.3, from: 0, to: 0.95 }, { radius: 0.75, from: 0.95, to: 1.5 }],
+  },
+  arbre: {
+    radius: 1.9, height: 6,
+    parts: [
+      { radius: 0.3, from: 0, to: 2 }, { radius: 1.2, from: 2, to: 2.8 },
+      { radius: 1.9, from: 2.8, to: 5.2 }, { radius: 1.1, from: 5.2, to: 6 },
+    ],
+  },
+  monument: {
+    radius: 2.4, height: 14,
+    parts: [{ radius: 2.4, from: 0, to: 3 }, { radius: 1.15, from: 3, to: 14 }],
+  },
 };
+
+/** Rayon du corps du pigeon, pour qu'il ne s'enfonce pas dans les murs. */
+const BODY = 1;
 
 const ground = (x: number, z: number): Vec3 => ({ x, y: 0, z });
 
@@ -46,20 +61,25 @@ export function createTestWorld(): World {
   };
 }
 
-function buildingAt(w: World, x: number, z: number): Box | undefined {
-  return w.buildings.find((b) => Math.abs(x - b.x) <= b.w / 2 && Math.abs(z - b.z) <= b.d / 2);
-}
+const covers = (b: Box, x: number, z: number, margin: number) =>
+  Math.abs(x - b.x) <= b.w / 2 + margin && Math.abs(z - b.z) <= b.d / 2 + margin;
 
 export function groundHeight(w: World, x: number, z: number): number {
-  return buildingAt(w, x, z)?.h ?? 0;
+  return w.buildings.find((b) => covers(b, x, z, 0))?.h ?? 0;
 }
 
-/** Empêche le pigeon d'entrer dans un immeuble : il se pose sur le toit ou reste devant le mur. */
+/**
+ * Empêche le pigeon d'entrer dans un immeuble : il se pose sur le toit,
+ * ou glisse le long du mur.
+ */
 export function collide(w: World, prev: Vec3, next: Pigeon): Pigeon {
-  const b = buildingAt(w, next.pos.x, next.pos.z);
-  if (!b || next.pos.y >= b.h + 0.5) return next;
-  const pos = prev.y >= b.h
-    ? { ...next.pos, y: b.h + 0.5 }
-    : { x: prev.x, y: next.pos.y, z: prev.z };
-  return { ...next, pos };
+  const { x, y, z } = next.pos;
+  const at = (px: number, pz: number) =>
+    w.buildings.find((b) => covers(b, px, pz, BODY) && y < b.h + 0.5);
+  const b = at(x, z);
+  if (!b) return next;
+  if (prev.y >= b.h) return { ...next, pos: { x, y: b.h + 0.5, z } };
+  // Glisser sur l'axe encore libre, sinon rester sur place.
+  const [px, pz] = !at(x, prev.z) ? [x, prev.z] : !at(prev.x, z) ? [prev.x, z] : [prev.x, prev.z];
+  return { ...next, pos: { x: px, y, z: pz } };
 }

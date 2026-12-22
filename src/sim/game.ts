@@ -5,7 +5,7 @@ import { collide, createTestWorld } from './world';
 
 export const RULES = {
   maxAmmo: 10, cooldown: 0.35, crumbGain: 3, crumbRespawn: 20,
-  drinkRate: 2, pickRadius: 2, maxDt: 0.1,
+  drinkRate: 2, pickRadius: 2, fountainRadius: 4, fountainHeight: 4, maxDt: 0.1,
 } as const;
 
 const MAX_SPLATS = 200;
@@ -73,7 +73,11 @@ export function stepGame(s: GameState, c: Controls, dt: number): GameState {
     }
     return 0;
   });
-  if (s.world.fountains.some((f) => near(pigeon.pos, f))) {
+  // On ne peut pas faire du surplace : la zone de boisson est large.
+  const drinking = s.world.fountains.some((f) =>
+    Math.hypot(pigeon.pos.x - f.x, pigeon.pos.z - f.z) <= RULES.fountainRadius &&
+    pigeon.pos.y - f.y <= RULES.fountainHeight);
+  if (drinking) {
     ammo = Math.min(RULES.maxAmmo, ammo + RULES.drinkRate * step);
   }
 

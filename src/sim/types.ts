@@ -14,6 +14,12 @@ export interface Box { x: number; z: number; w: number; d: number; h: number }
 
 export type TargetKind = 'personne' | 'voiture' | 'arbre' | 'monument';
 
-export interface Target { id: number; kind: TargetKind; pos: Vec3; radius: number; height: number }
+/** Tranche cylindrique d'une cible, entre deux hauteurs au-dessus de son pied. */
+export interface Part { radius: number; from: number; to: number }
+
+export interface Target {
+  id: number; kind: TargetKind; pos: Vec3; radius: number; height: number;
+  parts?: Part[]; // forme précise ; sinon un seul cylindre radius × height
+}
 
 export interface World { buildings: Box[]; targets: Target[]; fountains: Vec3[]; crumbs: Vec3[] }
