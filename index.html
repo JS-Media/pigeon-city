@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <title>Pigeon City</title>
+  <meta name="claude:search" content="Pigeon City, jeu 3D low poly dans le navigateur. On pilote un pigeon au-dessus d’un quartier et on lâche des fientes sur les passants, chiens, voitures et bâtiments pour marquer des points, au clavier et à la souris, ou au doigt sur téléphone avec un joystick et des boutons.">
+  <link rel="icon" href="data:,">
+  <style>
+    html, body { margin: 0; overflow: hidden; background: #9fd8ff; }
+    canvas { display: block; }
+    #hud { position: fixed; inset: 0; pointer-events: none; font: 15px system-ui, sans-serif; color: #1d3557; }
+    .panel { position: absolute; background: #ffffffd9; border-radius: 10px; padding: 10px 14px; }
+    .score { top: 12px; left: 12px; min-width: 180px; }
+    .help { top: 12px; right: 12px; text-align: right; max-width: calc(100vw - 260px); }
+    .total { font-size: 17px; }
+    .total b { font-size: 24px; }
+    .total span { color: #d62828; font-weight: bold; }
+    .popups { position: absolute; top: 24%; width: 100%; text-align: center; white-space: pre-line; font-size: 24px; font-weight: 800; color: #fff; text-shadow: 0 2px 4px #000a; }
+    .help { animation: fade 1s 12s forwards; }
+    @keyframes fade { to { opacity: 0; visibility: hidden; } }
+    .bar { height: 8px; margin: 6px 0; background: #dee2e6; border-radius: 4px; overflow: hidden; }
+    .bar i { display: block; height: 100%; background: #2a9d8f; }
+    /* Tactile */
+    body { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+    #touch, .touch-help { display: none; }
+    .touch #touch { display: block; }
+    .touch .keys-help { display: none; }
+    .touch .touch-help { display: block; font-size: 12px; max-width: calc(100vw - 210px); }
+    .touch .score { min-width: 130px; font-size: 13px; }
+    .touch .panel { margin-top: env(safe-area-inset-top); }
+    #touch button, #stick { position: fixed; touch-action: none; border: 2px solid #fff; border-radius: 50%; background: #1d355766; }
+    #stick { width: 132px; height: 132px; left: calc(18px + env(safe-area-inset-left)); bottom: calc(24px + env(safe-area-inset-bottom)); }
+    #knob { position: absolute; width: 56px; height: 56px; left: 36px; top: 36px; border-radius: 50%; background: #ffffffd9; pointer-events: none; }
+    #touch button { display: grid; place-items: center; padding: 0; color: #fff; font: 24px system-ui, sans-serif; }
+    #drop { width: 92px; height: 92px; right: calc(18px + env(safe-area-inset-right)); bottom: calc(28px + env(safe-area-inset-bottom)); }
+    #touch #drop { font-size: 40px; }
+    #up, #down { width: 62px; height: 62px; }
+    #up { right: calc(33px + env(safe-area-inset-right)); bottom: calc(212px + env(safe-area-inset-bottom)); }
+    #down { right: calc(33px + env(safe-area-inset-right)); bottom: calc(138px + env(safe-area-inset-bottom)); }
+  </style>
+</head>
+<body>
+  <canvas id="game"></canvas>
+  <div id="hud"></div>
+  <div id="touch">
+    <div id="stick" aria-label="Joystick : tourner et vitesse"><div id="knob"></div></div>
+    <button id="up" type="button" aria-label="Monter">▲</button>
+    <button id="down" type="button" aria-label="Descendre">▼</button>
+    <button id="drop" type="button" aria-label="Lâcher">💩</button>
+  </div>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>

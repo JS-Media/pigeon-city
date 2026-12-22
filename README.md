@@ -1,0 +1,23 @@
+# Pigeon City (nom provisoire)
+
+Étapes 1 et 2 : vol, tir, ville vivante et points dans un quartier d'essai.
+
+Points : immeuble 5, arbre 10, monument 20, voiture 25, passant 50, chien 80. Le double si la cible bouge ; enchaînement jusqu'à ×3 ; une cible déjà touchée ne rapporte rien pendant 10 s.
+
+```sh
+npm install
+npm run dev     # puis ouvrir l'adresse affichée
+npm test
+npm run build
+```
+
+| Action | Clavier AZERTY |
+|---|---|
+| Accélérer / freiner | Z / S ou flèches haut / bas |
+| Tourner | Q / D ou flèches gauche / droite |
+| Monter / descendre | Espace / Maj gauche |
+| Lâcher | clic gauche ou E |
+
+Sur téléphone : joystick à gauche (tourner, vitesse), boutons à droite (monter, descendre, lâcher). Portrait ou paysage.
+
+Pour recharger, voler bas sur les miettes ou près d'une fontaine.
