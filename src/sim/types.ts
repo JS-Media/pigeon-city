@@ -8,3 +8,12 @@ export interface Controls {
   climb: -1 | 0 | 1;
   drop: boolean;
 }
+
+/** Immeuble : centre au sol, largeur (x), profondeur (z), hauteur. */
+export interface Box { x: number; z: number; w: number; d: number; h: number }
+
+export type TargetKind = 'personne' | 'voiture' | 'arbre' | 'monument';
+
+export interface Target { id: number; kind: TargetKind; pos: Vec3; radius: number; height: number }
+
+export interface World { buildings: Box[]; targets: Target[]; fountains: Vec3[]; crumbs: Vec3[] }

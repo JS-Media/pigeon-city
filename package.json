@@ -2,10 +2,6 @@
   "name": "pigeon-city",
   "version": "1.0.0",
   "description": "",
-  "directories": {
-    "doc": "docs",
-    "test": "tests"
-  },
   "scripts": {
     "test": "vitest run",
     "dev": "vite",
@@ -23,5 +19,6 @@
     "vite": "^8.4.5",
     "vitest": "^5.1.2"
   },
-  "type": "module"
+  "type": "module",
+  "private": true
 }
