@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { predictImpact } from '../src/sim/ballistics';
 import { createGame, stepGame, type GameState } from '../src/sim/game';
 import { COMBO, POINTS, scoreHit } from '../src/sim/score';
-import { createMovers, moverPose, moverTargets, stun, type Mover } from '../src/sim/traffic';
+import { createMovers, liveWorld, moverPose, moverTargets, stun, type Mover } from '../src/sim/traffic';
 import type { Controls, World } from '../src/sim/types';
 import { createTestWorld } from '../src/sim/world';
 
@@ -26,10 +26,12 @@ describe('circulation', () => {
     const r = stun(undefined, 1, 3);
     expect(moverPose(line, r, 2).pos.x).toBe(2);
     expect(moverPose(line, r, 2).stunned).toBe(true);
-    expect(moverPose(line, r, 5).pos.x).toBeCloseTo(4);
+    // Puis il presse le pas jusqu'à rattraper son horaire.
+    expect(moverPose(line, r, 5).pos.x).toBeCloseTo(6);
+    expect(moverPose(line, r, 8).pos).toEqual(moverPose(line, undefined, 8).pos);
     expect(moverPose(line, r, 5).stunned).toBe(false);
     expect(stun(r, 2, 3)).toBe(r);
-    expect(moverPose(line, stun(r, 5, 3), 7).pos.x).toBeCloseTo(4);
+    expect(moverPose(line, stun(r, 5, 3), 7).pos.x).toBeCloseTo(6);
   });
   it('peuple la ville sans traverser les obstacles', () => {
     const movers = createMovers();
@@ -47,6 +49,24 @@ describe('circulation', () => {
         const inSolid = solid.some((s) => Math.hypot(pos.x - s.pos.x, pos.z - s.pos.z) < 1.5);
         const inBasin = w.fountains.some((f) => Math.hypot(pos.x - f.x, pos.z - f.z) < 2);
         if (inBuilding || inSolid || inBasin) bad.add(m.id);
+      }
+    }
+    expect([...bad]).toEqual([]);
+  });
+  it('les acteurs ne se traversent pas', () => {
+    const w = createTestWorld();
+    const wide = (k: string) => (k === 'voiture' ? 0.8 : 0.3);
+    const fixed = w.targets.filter((t) => t.kind === 'personne' || t.kind === 'voiture');
+    const bad = new Set<string>();
+    for (let time = 0; time < 600; time += 0.2) {
+      const all = [...moverTargets(w, {}, time), ...fixed];
+      for (let i = 0; i < all.length; i++) {
+        for (let j = i + 1; j < all.length; j++) {
+          const a = all[i], b = all[j];
+          if (Math.hypot(a.pos.x - b.pos.x, a.pos.z - b.pos.z) < wide(a.kind) + wide(b.kind)) {
+            bad.add(`${a.kind}${a.id}/${b.kind}${b.id}`);
+          }
+        }
       }
     }
     expect([...bad]).toEqual([]);
@@ -89,6 +109,24 @@ function shootAt(world: (spot: { x: number; y: number; z: number }) => World, s:
   return out;
 }
 
+describe('visée sur cible mobile', () => {
+  it('annonce la cible qui sera là à l’arrivée', () => {
+    let s = createGame(empty);
+    s = { ...s, pigeon: { ...s.pigeon, pos: { x: 0, y: 15, z: 0 } } };
+    const after = stepGame(s, idle, 1 / 60).pigeon;
+    const spot = predictImpact(after, s.wind, empty);
+    const fall = Math.sqrt((2 * 15) / 9.8);
+    // Passe à l'endroit visé au moment où la goutte arrive, loin de là au moment du tir.
+    const walker: Mover = { id: 1000, kind: 'personne', loop: [[spot.x - 20, spot.z], [spot.x + 20, spot.z]], speed: 5, offset: 20 - 5 * fall };
+    const world = { ...empty, movers: [walker] };
+    const aim = predictImpact(after, s.wind, world, (t) => liveWorld(world, {}, 1 / 60 + t));
+    let out = stepGame({ ...s, world }, fire, 1 / 60);
+    for (let i = 0; i < 180; i++) out = stepGame(out, idle, 1 / 60);
+    expect(out.splats[0].targetId).toBe(1000);
+    expect(aim).toEqual(out.splats[0].point);
+  });
+});
+
 describe('partie', () => {
   const tree = (spot: { x: number; z: number }): World => ({
     ...empty, targets: [{ id: 3, kind: 'arbre', pos: { x: spot.x, y: 0, z: spot.z }, radius: 2, height: 1 }],
@@ -98,6 +136,7 @@ describe('partie', () => {
     expect(first.score).toBe(POINTS.arbre);
     expect(first.events.at(-1)!.points).toBe(POINTS.arbre);
     expect(shootAt(tree, first).score).toBe(POINTS.arbre);
+    expect(shootAt(tree, first).hits).toBe(1);
   });
   it('un tir dans le vide casse l’enchaînement', () => {
     const first = shootAt(tree);

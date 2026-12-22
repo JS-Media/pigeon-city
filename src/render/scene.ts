@@ -118,7 +118,7 @@ export function createScene(canvas: HTMLCanvasElement, state: GameState) {
     if (!placed || back < CAMERA.back) camera.position.copy(goal);
     else camera.position.lerp(goal, 1 - Math.exp(-8 * dt));
 
-    const aim = predictImpact(p, s.wind, liveWorld(s.world, s.reactions, s.time));
+    const aim = predictImpact(p, s.wind, s.world, (t) => liveWorld(s.world, s.reactions, s.time + t));
     const wanted = cameraPitch(camera.position, p.pos, aim);
     pitch = placed ? pitch + (wanted - pitch) * (1 - Math.exp(-8 * dt)) : wanted;
     placed = true;
@@ -153,6 +153,7 @@ export function createScene(canvas: HTMLCanvasElement, state: GameState) {
       const at = carrier ? hit.local! : hit.point;
       const m = mesh(splatGeometry, 0xf8f9fa, at.x, at.y + 0.04, at.z);
       m.scale.set(carrier ? 0.6 : 1, 0.2, carrier ? 0.6 : 1);
+      m.castShadow = false;
       splats.set(hit, m);
       (carrier ?? scene).add(m);
     }

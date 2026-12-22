@@ -107,12 +107,12 @@ export function stepGame(s: GameState, c: Controls, dt: number): GameState {
       combo = { count: 0, until: 0 };
       continue;
     }
-    hits += 1;
     const key = target ? `t${target.id}` : `b${building}`;
     let points = 0;
     if (time >= (dirty[key] ?? 0)) {
       ({ points, combo } = scoreHit(kind, moving, combo, time));
       score += points;
+      hits += 1;
       dirty[key] = time + COMBO.repaint;
     }
     events = [...events, { kind, points, combo: combo.count, at: time }].slice(-4);

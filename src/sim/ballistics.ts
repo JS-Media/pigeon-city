@@ -66,7 +66,9 @@ export function stepDrop(
     const t = enterCylinder(d.pos, pos, center, part);
     if (t !== null && (!first || t < first.t)) first = { t, id };
   };
+  const low = Math.min(d.pos.y, pos.y);
   for (const c of w.targets) {
+    if (low > c.pos.y + c.height) continue;
     for (const part of c.parts ?? [{ radius: c.radius, from: 0, to: c.height }]) test(c.pos, part, c.id);
   }
   for (const f of w.fountains) test(f, BASIN, null);
@@ -83,10 +85,18 @@ export function stepDrop(
   return { drop, hit: { point, targetId: null } };
 }
 
-export function predictImpact(p: Pigeon, wind: Vec3, w: World): Vec3 {
+/** Les acteurs mobiles sont tous plus bas que cela. */
+const ACTOR_CEILING = 3;
+
+/**
+ * Point de chute d'un tir lâché maintenant. `later(t)` donne le monde t secondes
+ * plus tard, pour viser les cibles là où elles seront.
+ */
+export function predictImpact(p: Pigeon, wind: Vec3, w: World, later?: (t: number) => World): Vec3 {
   let d = spawnDrop(p);
-  for (;;) {
-    const r = stepDrop(d, wind, 1 / 60, w);
+  for (let k = 0; ; k++) {
+    const now = later && d.pos.y < ACTOR_CEILING ? later(k / 60) : w;
+    const r = stepDrop(d, wind, 1 / 60, now);
     if (r.hit) return r.hit.point;
     d = r.drop;
   }
