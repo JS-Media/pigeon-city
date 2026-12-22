@@ -3,10 +3,14 @@ import { predictImpact } from '../sim/ballistics';
 import type { GameState, Splat } from '../sim/game';
 import { liveWorld, moverPose } from '../sim/traffic';
 import { FLIGHT } from '../sim/flight';
+import { amount, RIVER, weatherAt } from '../sim/weather';
 import { groundHeight } from '../sim/world';
 import { CAMERA, cameraPitch, fovFor } from './camera';
 import { GROUND_HALF } from './ground';
-import { bake, createBuilding, createCrumbs, createFountain, createPigeon, createTarget, mesh } from './models';
+import { createSky } from './sky';
+import { bake, createFoliage, createRoofSnow, createBuilding, createCrumbs, createFountain, createPigeon, createTarget, mesh } from './models';
+
+const WHITE = new THREE.Color(0xf8f9fa);
 
 export function createScene(canvas: HTMLCanvasElement, state: GameState) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -17,7 +21,8 @@ export function createScene(canvas: HTMLCanvasElement, state: GameState) {
   scene.fog = new THREE.Fog(0x9fd8ff, 120, 320);
   const camera = new THREE.PerspectiveCamera(CAMERA.fov, 1, 0.1, 600);
 
-  scene.add(new THREE.HemisphereLight(0xdff3ff, 0x6b705c, 1.6));
+  const ambient = new THREE.HemisphereLight(0xdff3ff, 0x6b705c, 1.6);
+  scene.add(ambient);
   const sun = new THREE.DirectionalLight(0xfff1d6, 2);
   sun.castShadow = true;
   sun.shadow.mapSize.setScalar(phone ? 1024 : 2048);
@@ -32,10 +37,16 @@ export function createScene(canvas: HTMLCanvasElement, state: GameState) {
   const flat = (w: number, d: number, color: number, x: number, y: number, z: number) => {
     const m = mesh(new THREE.BoxGeometry(w, 0.1, d), color, x, y, z);
     m.castShadow = false;
+    // Matériau propre au sol : la pluie et la neige en changent la couleur.
+    const own = (m.material as THREE.MeshLambertMaterial).clone();
+    m.material = own;
     scene.add(m);
+    grounds.push({ material: own, dry: own.color.clone() });
   };
+  const grounds: { material: THREE.MeshLambertMaterial; dry: THREE.Color }[] = [];
   flat(GROUND_HALF * 2, GROUND_HALF * 2, 0xcbc0b0, 0, -0.08, 0);
   flat(72, 72, 0x95d5b2, 0, -0.05, 0);
+  flat(GROUND_HALF * 2, RIVER.half * 2, 0x48a9d6, 0, -0.06, RIVER.z); // sous les avenues
   for (const v of [-40, 0, 40]) {
     flat(8, size, 0x495057, v, -0.02, 0);
     flat(size, 8, 0x495057, 0, -0.01, v);
@@ -51,6 +62,18 @@ export function createScene(canvas: HTMLCanvasElement, state: GameState) {
     city.add(g);
   }
   scene.add(bake(city));
+
+  const trees = state.world.targets.filter((t) => t.kind === 'arbre');
+  const foliage = (['ete', 'automne', 'hiver'] as const).map((season) => {
+    const g = new THREE.Group();
+    trees.forEach((t) => g.add(createFoliage(t, season)));
+    const baked = bake(g);
+    scene.add(baked);
+    return baked;
+  });
+  const roofSnow = bake(createRoofSnow(state.world.buildings));
+  scene.add(roofSnow);
+  const sky = createSky(scene, sun, ambient, phone ? 350 : 700);
 
   const movers = (state.world.movers ?? []).map((m) => {
     const model = bake(createTarget({ id: m.id, kind: m.kind, pos: { x: 0, y: 0, z: 0 }, radius: 0, height: 0 }));
@@ -123,6 +146,16 @@ export function createScene(canvas: HTMLCanvasElement, state: GameState) {
     pitch = placed ? pitch + (wanted - pitch) * (1 - Math.exp(-8 * dt)) : wanted;
     placed = true;
     camera.rotation.set(-pitch, p.yaw, 0, 'YXZ');
+
+    const weather = weatherAt(s.time + s.skip);
+    const snow = amount(weather, 'neige'), rain = amount(weather, 'pluie'), autumn = amount(weather, 'feuilles');
+    for (const { material, dry } of grounds) {
+      material.color.copy(dry).lerp(WHITE, snow * 0.75).multiplyScalar(1 - rain * 0.4);
+    }
+    const season = snow > 0.5 ? 2 : autumn > 0.5 ? 1 : 0;
+    foliage.forEach((f, i) => (f.visible = i === season));
+    roofSnow.visible = snow > 0.3;
+    sky.update(weather, camera.position, dt);
 
     sun.position.set(p.pos.x + 60, 120, p.pos.z + 40);
     sun.target.position.set(p.pos.x, 0, p.pos.z);

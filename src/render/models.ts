@@ -114,9 +114,7 @@ export function createTarget(t: Target): THREE.Group {
       for (const z of [-0.25, 0.25]) g.add(mesh(box(0.09, 0.3, 0.09), 0x343a40, x, 0.15, z));
     }
   } else if (t.kind === 'arbre') {
-    g.add(mesh(cylinder(0.3, 2.6), 0x7f5539, 0, 1.3, 0));
-    g.add(mesh(blob(2), pick([0x2d6a4f, 0x40916c, 0x52b788], t.id), 0, 4, 0));
-    g.add(mesh(blob(1.1), 0x52b788, 0, 5, 0));
+    g.add(mesh(cylinder(0.3, 2.6), 0x7f5539, 0, 1.3, 0)); // le feuillage change avec la saison
   } else {
     // La Grande Baguette.
     g.add(mesh(box(4.4, 2, 4.4), 0xadb5bd, 0, 1, 0));
@@ -145,5 +143,28 @@ export function createCrumbs(): THREE.Group {
   for (let i = 0; i < 9; i++) {
     g.add(mesh(blob(0.18), 0xf6bd60, Math.cos(i * 2.4) * i * 0.1, 0.15, Math.sin(i * 2.4) * i * 0.1));
   }
+  return g;
+}
+
+export type Season = 'ete' | 'automne' | 'hiver';
+
+const FOLIAGE: Record<Season, number[]> = {
+  ete: [0x2d6a4f, 0x40916c, 0x52b788],
+  automne: [0xbc3908, 0xe85d04, 0xfaa307],
+  hiver: [0xdee2e6, 0xf1f3f5, 0xcfd8dc],
+};
+
+export function createFoliage(t: Target, season: Season): THREE.Group {
+  const g = new THREE.Group();
+  g.position.set(t.pos.x, t.pos.y, t.pos.z);
+  g.add(mesh(blob(2), pick(FOLIAGE[season], t.id), 0, 4, 0));
+  g.add(mesh(blob(1.1), pick(FOLIAGE[season], t.id + 1), 0, 5, 0));
+  return g;
+}
+
+/** Couche de neige posée sur les toits. */
+export function createRoofSnow(buildings: Box[]): THREE.Group {
+  const g = new THREE.Group();
+  for (const b of buildings) g.add(mesh(box(b.w - 0.4, 0.12, b.d - 0.4), 0xf8f9fa, b.x, b.h + 0.05, b.z));
   return g;
 }

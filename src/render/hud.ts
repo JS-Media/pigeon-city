@@ -1,5 +1,10 @@
 import { RULES, type GameState } from '../sim/game';
 import { multiplier, type Scored } from '../sim/score';
+import { weatherAt, type WeatherKind } from '../sim/weather';
+
+const WEATHER: Record<WeatherKind, string> = {
+  soleil: '☀️ Soleil', vent: '💨 Vent', pluie: '🌧️ Pluie', feuilles: '🍂 Automne', neige: '❄️ Neige',
+};
 
 const NAMES: Record<Scored, string> = {
   immeuble: 'Immeuble', arbre: 'Arbre', monument: 'Monument',
@@ -14,6 +19,7 @@ export function createHud(root: HTMLElement): { update(state: GameState): void }
       <div>Fientes : <b data-ammo></b></div>
       <div class="bar"><i data-bar></i></div>
       <div>Cibles touchées : <b data-hits></b></div>
+      <button type="button" class="weather" data-weather><span data-kind></span> <i data-arrow>↑</i></button>
     </div>
     <div class="panel help touch-help">
       Joystick : tourner et vitesse · ▲ ▼ : altitude<br>
@@ -31,8 +37,19 @@ export function createHud(root: HTMLElement): { update(state: GameState): void }
   const combo = root.querySelector<HTMLElement>('[data-combo]')!;
   const popups = root.querySelector<HTMLElement>('[data-popups]')!;
   let shown = '';
+  const kind = root.querySelector<HTMLElement>('[data-kind]')!;
+  const arrow = root.querySelector<HTMLElement>('[data-arrow]')!;
   return {
     update(s) {
+      const name = WEATHER[weatherAt(s.time + s.skip).kind];
+      if (kind.textContent !== name) kind.textContent = name;
+      // La flèche montre où le vent pousse, vu depuis le pigeon (haut = devant).
+      const { x, z } = s.wind;
+      const force = Math.hypot(x, z);
+      arrow.style.visibility = force > 0.1 ? 'visible' : 'hidden';
+      const sin = Math.sin(s.pigeon.yaw), cos = Math.cos(s.pigeon.yaw);
+      const angle = Math.atan2(x * cos - z * sin, -x * sin - z * cos);
+      arrow.style.transform = `rotate(${angle}rad) scale(${0.8 + force / 5})`;
       score.textContent = String(s.score);
       const mult = s.time <= s.combo.until ? multiplier(s.combo.count) : 1;
       combo.textContent = mult > 1 ? `×${String(mult).replace('.', ',')}` : '';

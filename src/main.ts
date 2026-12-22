@@ -2,7 +2,7 @@ import { createInput, mergeControls } from './input';
 import { createHud } from './render/hud';
 import { interpolate } from './render/interpolate';
 import { createScene } from './render/scene';
-import { createGame, stepGame } from './sim/game';
+import { createGame, skipWeather, stepGame } from './sim/game';
 import { createTouchControls } from './touch';
 
 const STEP = 1 / 60;
@@ -28,6 +28,17 @@ window.addEventListener('contextmenu', (e) => e.preventDefault());
 const scene = createScene(document.querySelector<HTMLCanvasElement>('#game')!, state);
 const hud = createHud(document.querySelector<HTMLElement>('#hud')!);
 window.addEventListener('resize', scene.resize);
+
+// Pour les essais : passer à la météo suivante.
+const nextWeather = () => (state = skipWeather(state));
+const chip = document.querySelector<HTMLElement>('[data-weather]')!;
+chip.addEventListener('pointerdown', (e) => {
+  e.stopPropagation(); // ne pas lâcher une fiente en même temps
+  nextWeather();
+});
+window.addEventListener('keydown', (e) => {
+  if (e.code === 'Semicolon' && !e.repeat) nextWeather(); // touche M sur AZERTY
+});
 
 let last = performance.now();
 let pending = 0;

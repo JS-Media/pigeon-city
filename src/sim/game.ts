@@ -3,6 +3,7 @@ import { FLIGHT, stepFlight } from './flight';
 import { COMBO, scoreHit, type Combo, type Scored } from './score';
 import { liveWorld, moverPose, stun, type Reaction } from './traffic';
 import type { Controls, Pigeon, Vec3, World } from './types';
+import { PERIOD, RIVER, weatherAt } from './weather';
 import { collide, createTestWorld } from './world';
 
 export const RULES = {
@@ -34,6 +35,7 @@ export interface GameState {
   crumbTimers: number[]; // secondes avant réapparition, 0 = disponible
   hits: number;
   wind: Vec3;
+  skip: number; // avance donnée à la météo
 }
 
 export function createGame(world: World = createTestWorld()): GameState {
@@ -53,7 +55,13 @@ export function createGame(world: World = createTestWorld()): GameState {
     crumbTimers: world.crumbs.map(() => 0),
     hits: 0,
     wind: { x: 0, y: 0, z: 0 },
+    skip: 0,
   };
+}
+
+/** Passe au début de la météo suivante. */
+export function skipWeather(s: GameState): GameState {
+  return { ...s, skip: s.skip + PERIOD - ((s.time + s.skip) % PERIOD) };
 }
 
 const near = (a: Vec3, b: Vec3) =>
@@ -62,6 +70,7 @@ const near = (a: Vec3, b: Vec3) =>
 export function stepGame(s: GameState, c: Controls, dt: number): GameState {
   const step = Math.min(dt, RULES.maxDt);
   const time = s.time + step;
+  const { wind } = weatherAt(time + s.skip);
   const pigeon = collide(s.world, s.pigeon.pos, stepFlight(s.pigeon, c, step));
 
   let ammo = s.ammo;
@@ -80,7 +89,7 @@ export function stepGame(s: GameState, c: Controls, dt: number): GameState {
   const dirty = { ...s.dirty };
   const live = liveWorld(s.world, reactions, time);
   for (const d of flying) {
-    const r = stepDrop(d, s.wind, step, live);
+    const r = stepDrop(d, wind, step, live);
     if (!r.hit) {
       drops.push(r.drop);
       continue;
@@ -127,7 +136,8 @@ export function stepGame(s: GameState, c: Controls, dt: number): GameState {
     return 0;
   });
   // On ne peut pas faire du surplace : la zone de boisson est large.
-  const drinking = s.world.fountains.some((f) =>
+  const river = Math.abs(pigeon.pos.z - RIVER.z) <= RIVER.half && pigeon.pos.y <= RULES.fountainHeight;
+  const drinking = river || s.world.fountains.some((f) =>
     Math.hypot(pigeon.pos.x - f.x, pigeon.pos.z - f.z) <= RULES.fountainRadius &&
     pigeon.pos.y - f.y <= RULES.fountainHeight);
   if (drinking) {
@@ -136,6 +146,6 @@ export function stepGame(s: GameState, c: Controls, dt: number): GameState {
 
   return {
     ...s, pigeon, drops, splats: splats.slice(-MAX_SPLATS),
-    ammo, cooldown, crumbTimers, hits, time, reactions, dirty, score, combo, events,
+    ammo, cooldown, crumbTimers, hits, time, reactions, dirty, score, combo, events, wind,
   };
 }

@@ -20,4 +20,6 @@ npm run build
 
 Sur téléphone : joystick à gauche (tourner, vitesse), boutons à droite (monter, descendre, lâcher). Portrait ou paysage.
 
-Pour recharger, voler bas sur les miettes ou près d'une fontaine.
+Pour recharger, voler bas sur les miettes, près d'une fontaine ou au-dessus de la rivière (au nord).
+
+Météo : soleil, vent, pluie, automne, neige, 40 s chacune. La flèche indique où le vent pousse les tirs. Toucher le nom de la météo (ou la touche M) passe à la suivante.
