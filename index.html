@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pigeon City</title>
+  <link rel="icon" href="data:,">
+  <style>
+    html, body { margin: 0; overflow: hidden; background: #9fd8ff; }
+    canvas { display: block; }
+    #hud { position: fixed; inset: 0; pointer-events: none; font: 15px system-ui, sans-serif; color: #1d3557; }
+    .panel { position: absolute; background: #ffffffd9; border-radius: 10px; padding: 10px 14px; }
+    .score { top: 12px; left: 12px; min-width: 180px; }
+    .help { top: 12px; right: 12px; text-align: right; max-width: calc(100vw - 260px); }
+    .bar { height: 8px; margin: 6px 0; background: #dee2e6; border-radius: 4px; overflow: hidden; }
+    .bar i { display: block; height: 100%; background: #2a9d8f; }
+  </style>
+</head>
+<body>
+  <canvas id="game"></canvas>
+  <div id="hud"></div>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>
