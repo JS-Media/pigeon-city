@@ -32,16 +32,22 @@ export function createSky(scene: THREE.Scene, sun: THREE.DirectionalLight, ambie
   ];
   const background = new THREE.Color();
   let time = 0;
+  const next = new THREE.Color();
+  const last = new THREE.Vector3();
 
   return {
     update(w: Weather, camera: THREE.Vector3, dt: number) {
       time += dt;
-      background.set(SKY[w.previous]).lerp(new THREE.Color(SKY[w.kind]), w.blend);
+      background.set(SKY[w.previous]).lerp(next.set(SKY[w.kind]), w.blend);
       (scene.background as THREE.Color).copy(background);
       scene.fog!.color.copy(background);
       const light = LIGHT[w.previous] + (LIGHT[w.kind] - LIGHT[w.previous]) * w.blend;
       sun.intensity = 2 * light;
       ambient.intensity = 1.6 * (0.4 + 0.6 * light);
+
+      // Ce qui tombe reste dans le monde : on retire le déplacement de la caméra.
+      const mx = camera.x - last.x, my = camera.y - last.y, mz = camera.z - last.z;
+      last.copy(camera);
 
       for (const f of falling) {
         const level = amount(w, f.kind);
@@ -50,9 +56,9 @@ export function createSky(scene: THREE.Scene, sun: THREE.DirectionalLight, ambie
         ((f.object as THREE.Points).material as THREE.Material).opacity = level;
         for (let i = 0; i < count; i++) {
           const o = i * 3;
-          f.offsets[o] = wrap(f.offsets[o] + w.wind.x * f.drift * dt);
-          f.offsets[o + 1] = wrap(f.offsets[o + 1] - f.fall * dt);
-          f.offsets[o + 2] = wrap(f.offsets[o + 2] + w.wind.z * f.drift * dt);
+          f.offsets[o] = wrap(f.offsets[o] + w.wind.x * f.drift * dt - mx);
+          f.offsets[o + 1] = wrap(f.offsets[o + 1] - f.fall * dt - my);
+          f.offsets[o + 2] = wrap(f.offsets[o + 2] + w.wind.z * f.drift * dt - mz);
           // Flocons et feuilles tournoient.
           const sway = f.streak ? 0 : Math.sin(time * 2 + i) * 0.5;
           const x = camera.x + f.offsets[o] + sway, y = camera.y + f.offsets[o + 1], z = camera.z + f.offsets[o + 2];

@@ -59,3 +59,19 @@ describe('météo en jeu', () => {
     expect(at(20)).toBe(0);
   });
 });
+
+describe('corrections après relecture', () => {
+  it('le viseur suit le vent pendant qu’il change', () => {
+    let s: GameState = { ...createGame(empty), skip: PERIOD - 1 / 60 };
+    s = { ...s, pigeon: { ...s.pigeon, pos: { x: 0, y: 60, z: 0 } } };
+    const after = stepGame(s, idle, 1 / 60);
+    const aim = predictImpact(after.pigeon, (t) => weatherAt(after.time + after.skip + t).wind, empty);
+    let out = stepGame(s, { ...idle, drop: true }, 1 / 60);
+    for (let i = 0; i < 300; i++) out = stepGame(out, idle, 1 / 60);
+    expect(Math.hypot(aim.x - out.splats[0].point.x, aim.z - out.splats[0].point.z)).toBeLessThan(0.3);
+  });
+  it('reste valide juste avant le début de la partie', () => {
+    expect(weatherAt(-1 / 60).kind).toBe('soleil');
+    expect(Number.isFinite(weatherAt(-1 / 60).wind.x)).toBe(true);
+  });
+});

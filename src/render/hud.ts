@@ -24,11 +24,11 @@ export function createHud(root: HTMLElement): { update(state: GameState): void }
     <div class="panel help touch-help">
       Joystick : tourner et vitesse · ▲ ▼ : altitude<br>
       Les cibles qui bougent valent double<br>
-      Vole bas sur les miettes et les fontaines pour recharger
+      Vole bas sur les miettes, les fontaines ou la rivière pour recharger
     </div>
     <div class="panel help keys-help">
       Z / S : accélérer, freiner · Q / D : tourner · Espace / Maj : monter, descendre<br>
-      Clic ou E : lâcher · Les cibles qui bougent valent double<br> Vole bas sur les miettes et les fontaines pour recharger
+      Clic ou E : lâcher · Les cibles qui bougent valent double<br> Vole bas sur les miettes, les fontaines ou la rivière pour recharger
     </div>`;
   const ammo = root.querySelector<HTMLElement>('[data-ammo]')!;
   const bar = root.querySelector<HTMLElement>('[data-bar]')!;

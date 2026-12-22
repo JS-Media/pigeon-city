@@ -165,6 +165,6 @@ export function createFoliage(t: Target, season: Season): THREE.Group {
 /** Couche de neige posée sur les toits. */
 export function createRoofSnow(buildings: Box[]): THREE.Group {
   const g = new THREE.Group();
-  for (const b of buildings) g.add(mesh(box(b.w - 0.4, 0.12, b.d - 0.4), 0xf8f9fa, b.x, b.h + 0.05, b.z));
+  for (const b of buildings) g.add(mesh(box(b.w - 0.4, 0.06, b.d - 0.4), 0xf8f9fa, b.x, b.h + 0.02, b.z));
   return g;
 }

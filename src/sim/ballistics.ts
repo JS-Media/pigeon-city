@@ -89,14 +89,16 @@ export function stepDrop(
 const ACTOR_CEILING = 3;
 
 /**
- * Point de chute d'un tir lâché maintenant. `later(t)` donne le monde t secondes
+ * Point de chute d'un tir lâché maintenant. `wind` peut varier avec le temps ; `later(t)` donne le monde t secondes
  * plus tard, pour viser les cibles là où elles seront.
  */
-export function predictImpact(p: Pigeon, wind: Vec3, w: World, later?: (t: number) => World): Vec3 {
+export function predictImpact(
+  p: Pigeon, wind: Vec3 | ((t: number) => Vec3), w: World, later?: (t: number) => World,
+): Vec3 {
   let d = spawnDrop(p);
   for (let k = 0; ; k++) {
     const now = later && d.pos.y < ACTOR_CEILING ? later(k / 60) : w;
-    const r = stepDrop(d, wind, 1 / 60, now);
+    const r = stepDrop(d, typeof wind === 'function' ? wind(k / 60) : wind, 1 / 60, now);
     if (r.hit) return r.hit.point;
     d = r.drop;
   }

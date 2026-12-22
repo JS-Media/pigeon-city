@@ -37,7 +37,7 @@ chip.addEventListener('pointerdown', (e) => {
   nextWeather();
 });
 window.addEventListener('keydown', (e) => {
-  if (e.code === 'Semicolon' && !e.repeat) nextWeather(); // touche M sur AZERTY
+  if (e.key.toLowerCase() === 'm' && !e.repeat) nextWeather();
 });
 
 let last = performance.now();

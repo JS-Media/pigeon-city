@@ -22,7 +22,9 @@ const windOf = (n: number) => {
   return { x: Math.cos(angle) * force, z: Math.sin(angle) * force };
 };
 
-export function weatherAt(time: number): Weather {
+export function weatherAt(at: number): Weather {
+  // L'affichage interpolé peut demander un instant juste avant le départ.
+  const time = Math.max(0, at);
   const n = Math.floor(time / PERIOD);
   const last = Math.max(0, n - 1);
   const blend = n === 0 ? 1 : Math.min(1, (time - n * PERIOD) / FADE);

@@ -11,6 +11,7 @@ import { createSky } from './sky';
 import { bake, createFoliage, createRoofSnow, createBuilding, createCrumbs, createFountain, createPigeon, createTarget, mesh } from './models';
 
 const WHITE = new THREE.Color(0xf8f9fa);
+const WATER = 0x48a9d6;
 
 export function createScene(canvas: HTMLCanvasElement, state: GameState) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -41,12 +42,12 @@ export function createScene(canvas: HTMLCanvasElement, state: GameState) {
     const own = (m.material as THREE.MeshLambertMaterial).clone();
     m.material = own;
     scene.add(m);
-    grounds.push({ material: own, dry: own.color.clone() });
+    grounds.push({ material: own, dry: own.color.clone(), snow: color === WATER ? 0.2 : 0.75 });
   };
-  const grounds: { material: THREE.MeshLambertMaterial; dry: THREE.Color }[] = [];
+  const grounds: { material: THREE.MeshLambertMaterial; dry: THREE.Color; snow: number }[] = [];
   flat(GROUND_HALF * 2, GROUND_HALF * 2, 0xcbc0b0, 0, -0.08, 0);
   flat(72, 72, 0x95d5b2, 0, -0.05, 0);
-  flat(GROUND_HALF * 2, RIVER.half * 2, 0x48a9d6, 0, -0.06, RIVER.z); // sous les avenues
+  flat(GROUND_HALF * 2, RIVER.half * 2, WATER, 0, -0.06, RIVER.z); // sous les avenues
   for (const v of [-40, 0, 40]) {
     flat(8, size, 0x495057, v, -0.02, 0);
     flat(size, 8, 0x495057, 0, -0.01, v);
@@ -141,7 +142,7 @@ export function createScene(canvas: HTMLCanvasElement, state: GameState) {
     if (!placed || back < CAMERA.back) camera.position.copy(goal);
     else camera.position.lerp(goal, 1 - Math.exp(-8 * dt));
 
-    const aim = predictImpact(p, s.wind, s.world, (t) => liveWorld(s.world, s.reactions, s.time + t));
+    const aim = predictImpact(p, (t) => weatherAt(s.time + s.skip + t).wind, s.world, (t) => liveWorld(s.world, s.reactions, s.time + t));
     const wanted = cameraPitch(camera.position, p.pos, aim);
     pitch = placed ? pitch + (wanted - pitch) * (1 - Math.exp(-8 * dt)) : wanted;
     placed = true;
@@ -149,8 +150,8 @@ export function createScene(canvas: HTMLCanvasElement, state: GameState) {
 
     const weather = weatherAt(s.time + s.skip);
     const snow = amount(weather, 'neige'), rain = amount(weather, 'pluie'), autumn = amount(weather, 'feuilles');
-    for (const { material, dry } of grounds) {
-      material.color.copy(dry).lerp(WHITE, snow * 0.75).multiplyScalar(1 - rain * 0.4);
+    for (const { material, dry, snow: whitening } of grounds) {
+      material.color.copy(dry).lerp(WHITE, snow * whitening).multiplyScalar(1 - rain * 0.4);
     }
     const season = snow > 0.5 ? 2 : autumn > 0.5 ? 1 : 0;
     foliage.forEach((f, i) => (f.visible = i === season));
@@ -184,7 +185,7 @@ export function createScene(canvas: HTMLCanvasElement, state: GameState) {
       if (splats.has(hit)) continue;
       const carrier = hit.local && hit.targetId !== null ? byId.get(hit.targetId) : undefined;
       const at = carrier ? hit.local! : hit.point;
-      const m = mesh(splatGeometry, 0xf8f9fa, at.x, at.y + 0.04, at.z);
+      const m = mesh(splatGeometry, 0xf3eac2, at.x, at.y + 0.04, at.z);
       m.scale.set(carrier ? 0.6 : 1, 0.2, carrier ? 0.6 : 1);
       m.castShadow = false;
       splats.set(hit, m);
