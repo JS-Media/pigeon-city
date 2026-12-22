@@ -4,12 +4,13 @@ import type { GameState } from '../sim/game';
 import { FLIGHT } from '../sim/flight';
 import type { Hit } from '../sim/ballistics';
 import { groundHeight } from '../sim/world';
-import { CAMERA, cameraPitch } from './camera';
+import { CAMERA, cameraPitch, fovFor } from './camera';
 import { GROUND_HALF } from './ground';
 import { createBuilding, createCrumbs, createFountain, createPigeon, createTarget, mesh } from './models';
 
 export function createScene(canvas: HTMLCanvasElement, state: GameState) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+  const phone = window.matchMedia('(pointer: coarse)').matches;
   renderer.shadowMap.enabled = true;
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x9fd8ff);
@@ -19,7 +20,7 @@ export function createScene(canvas: HTMLCanvasElement, state: GameState) {
   scene.add(new THREE.HemisphereLight(0xdff3ff, 0x6b705c, 1.6));
   const sun = new THREE.DirectionalLight(0xfff1d6, 2);
   sun.castShadow = true;
-  sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.mapSize.setScalar(phone ? 1024 : 2048);
   const area = sun.shadow.camera;
   area.left = area.bottom = -70;
   area.right = area.top = 70;
@@ -74,9 +75,10 @@ export function createScene(canvas: HTMLCanvasElement, state: GameState) {
 
   function resize() {
     const w = window.innerWidth, h = window.innerHeight;
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, phone ? 1.5 : 2));
     renderer.setSize(w, h);
     camera.aspect = w / h;
+    camera.fov = fovFor(camera.aspect);
     camera.updateProjectionMatrix();
   }
 

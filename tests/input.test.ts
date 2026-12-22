@@ -30,8 +30,8 @@ describe('createInput', () => {
   });
   it('ne perd pas un clic bref', () => {
     const { input, send } = setup();
-    send('mousedown', { button: 0 });
-    send('mouseup', { button: 0 });
+    send('pointerdown', { button: 0, pointerType: 'mouse' });
+    send('pointerup', { button: 0, pointerType: 'mouse' });
     expect(input.read().drop).toBe(true);
     expect(input.read().drop).toBe(false);
   });

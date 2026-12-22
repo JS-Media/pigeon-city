@@ -16,4 +16,6 @@ npm run build
 | Monter / descendre | Espace / Maj gauche |
 | Lâcher | clic gauche ou E |
 
+Sur téléphone : joystick à gauche (tourner, vitesse), boutons à droite (monter, descendre, lâcher). Portrait ou paysage.
+
 Pour recharger, voler bas sur les miettes ou près d'une fontaine.

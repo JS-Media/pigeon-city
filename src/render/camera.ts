@@ -2,6 +2,12 @@ import type { Vec3 } from '../sim/types';
 
 export const CAMERA = { fov: 65, back: 7, up: 3 } as const;
 
+/** Champ vertical : élargi en portrait pour garder de la vue sur les côtés. */
+export function fovFor(aspect: number): number {
+  const needed = (2 * Math.atan(Math.tan((25 * Math.PI) / 180) / aspect) * 180) / Math.PI;
+  return Math.min(90, Math.max(CAMERA.fov, needed));
+}
+
 const REST = Math.atan2(4.5, 13);
 const MARGIN = (22 * Math.PI) / 180;
 

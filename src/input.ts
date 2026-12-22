@@ -17,13 +17,18 @@ export function createInput(target: EventTarget): { read(): Controls } {
     if (code === 'KeyE' && !repeat) tapped = true;
   });
   target.addEventListener('keyup', (e) => held.delete((e as KeyboardEvent).code));
-  target.addEventListener('mousedown', (e) => {
-    if ((e as MouseEvent).button !== 0) return;
+  // Événements de pointeur : un doigt sur l'écran n'est pas un clic de souris.
+  const isClick = (e: Event) => {
+    const p = e as PointerEvent;
+    return p.pointerType === 'mouse' && p.button === 0;
+  };
+  target.addEventListener('pointerdown', (e) => {
+    if (!isClick(e)) return;
     held.add('Mouse0');
     tapped = true;
   });
-  target.addEventListener('mouseup', (e) => {
-    if ((e as MouseEvent).button === 0) held.delete('Mouse0');
+  target.addEventListener('pointerup', (e) => {
+    if (isClick(e)) held.delete('Mouse0');
   });
   target.addEventListener('blur', () => {
     held.clear();
@@ -31,7 +36,7 @@ export function createInput(target: EventTarget): { read(): Controls } {
   });
 
   const axis = (plus: string[], minus: string[]) =>
-    (Number(plus.some((k) => held.has(k))) - Number(minus.some((k) => held.has(k)))) as -1 | 0 | 1;
+    Number(plus.some((k) => held.has(k))) - Number(minus.some((k) => held.has(k)));
 
   return {
     read() {
@@ -44,5 +49,16 @@ export function createInput(target: EventTarget): { read(): Controls } {
         drop,
       };
     },
+  };
+}
+
+/** Réunit clavier et tactile sans dépasser les bornes. */
+export function mergeControls(a: Controls, b: Controls): Controls {
+  const sum = (x: number, y: number) => Math.max(-1, Math.min(1, x + y));
+  return {
+    turn: sum(a.turn, b.turn),
+    throttle: sum(a.throttle, b.throttle),
+    climb: sum(a.climb, b.climb),
+    drop: a.drop || b.drop,
   };
 }
