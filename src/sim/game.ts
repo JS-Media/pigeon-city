@@ -1,5 +1,7 @@
 import { spawnDrop, stepDrop, type Dropping, type Hit } from './ballistics';
 import { FLIGHT, stepFlight } from './flight';
+import { COMBO, scoreHit, type Combo, type Scored } from './score';
+import { liveWorld, moverPose, stun, type Reaction } from './traffic';
 import type { Controls, Pigeon, Vec3, World } from './types';
 import { collide, createTestWorld } from './world';
 
@@ -9,12 +11,24 @@ export const RULES = {
 } as const;
 
 const MAX_SPLATS = 200;
+const STUN = { personne: 3, voiture: 2, chien: 1.5 } as const;
+
+/** `local` : position dans le repère de l'acteur touché, pour que la tache le suive. */
+export type Splat = Hit & { local?: Vec3 };
+
+export interface ScoreEvent { kind: Scored; points: number; combo: number; at: number }
 
 export interface GameState {
   pigeon: Pigeon;
   world: World;
   drops: Dropping[];
-  splats: Hit[];
+  splats: Splat[];
+  time: number; // secondes de partie
+  reactions: Record<number, Reaction>;
+  dirty: Record<string, number>; // cible → heure à partir de laquelle elle rapporte à nouveau
+  score: number;
+  combo: Combo;
+  events: ScoreEvent[];
   ammo: number;
   cooldown: number;
   crumbTimers: number[]; // secondes avant réapparition, 0 = disponible
@@ -28,6 +42,12 @@ export function createGame(world: World = createTestWorld()): GameState {
     world,
     drops: [],
     splats: [],
+    time: 0,
+    reactions: {},
+    dirty: {},
+    score: 0,
+    combo: { count: 0, until: 0 },
+    events: [],
     ammo: RULES.maxAmmo,
     cooldown: 0,
     crumbTimers: world.crumbs.map(() => 0),
@@ -41,6 +61,7 @@ const near = (a: Vec3, b: Vec3) =>
 
 export function stepGame(s: GameState, c: Controls, dt: number): GameState {
   const step = Math.min(dt, RULES.maxDt);
+  const time = s.time + step;
   const pigeon = collide(s.world, s.pigeon.pos, stepFlight(s.pigeon, c, step));
 
   let ammo = s.ammo;
@@ -54,15 +75,47 @@ export function stepGame(s: GameState, c: Controls, dt: number): GameState {
 
   const drops: Dropping[] = [];
   const splats = [...s.splats];
-  let hits = s.hits;
+  let { hits, score, combo, events } = s;
+  const reactions = { ...s.reactions };
+  const dirty = { ...s.dirty };
+  const live = liveWorld(s.world, reactions, time);
   for (const d of flying) {
-    const r = stepDrop(d, s.wind, step, s.world);
+    const r = stepDrop(d, s.wind, step, live);
     if (!r.hit) {
       drops.push(r.drop);
       continue;
     }
-    splats.push(r.hit);
-    if (r.hit.targetId !== null) hits += 1;
+    const { point, targetId } = r.hit;
+    const target = live.targets.find((t) => t.id === targetId);
+    const building = target ? -1 : s.world.buildings.findIndex((b) =>
+      Math.abs(point.x - b.x) <= b.w / 2 + 1 && Math.abs(point.z - b.z) <= b.d / 2 + 1 && point.y > 0.6);
+    const mover = s.world.movers?.find((m) => m.id === targetId);
+    const splat: Splat = { ...r.hit };
+    let moving = false;
+    if (mover) {
+      const pose = moverPose(mover, reactions[mover.id], time);
+      moving = !pose.stunned;
+      const dx = point.x - pose.pos.x, dz = point.z - pose.pos.z;
+      const cos = Math.cos(pose.yaw), sin = Math.sin(pose.yaw);
+      splat.local = { x: dx * cos - dz * sin, y: point.y, z: dx * sin + dz * cos };
+      reactions[mover.id] = stun(reactions[mover.id], time, STUN[mover.kind as keyof typeof STUN]);
+    }
+    splats.push(splat);
+
+    const kind: Scored | null = target ? target.kind : building >= 0 ? 'immeuble' : null;
+    if (!kind) {
+      combo = { count: 0, until: 0 };
+      continue;
+    }
+    hits += 1;
+    const key = target ? `t${target.id}` : `b${building}`;
+    let points = 0;
+    if (time >= (dirty[key] ?? 0)) {
+      ({ points, combo } = scoreHit(kind, moving, combo, time));
+      score += points;
+      dirty[key] = time + COMBO.repaint;
+    }
+    events = [...events, { kind, points, combo: combo.count, at: time }].slice(-4);
   }
 
   const crumbTimers = s.crumbTimers.map((t, i) => {
@@ -83,6 +136,6 @@ export function stepGame(s: GameState, c: Controls, dt: number): GameState {
 
   return {
     ...s, pigeon, drops, splats: splats.slice(-MAX_SPLATS),
-    ammo, cooldown, crumbTimers, hits,
+    ammo, cooldown, crumbTimers, hits, time, reactions, dirty, score, combo, events,
   };
 }

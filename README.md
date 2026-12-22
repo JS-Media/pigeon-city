@@ -1,6 +1,8 @@
 # Pigeon City (nom provisoire)
 
-Étape 1 : vol et tir dans un quartier d'essai.
+Étapes 1 et 2 : vol, tir, ville vivante et points dans un quartier d'essai.
+
+Points : immeuble 5, arbre 10, monument 20, voiture 25, passant 50, chien 80. Le double si la cible bouge ; enchaînement jusqu'à ×3 ; une cible déjà touchée ne rapporte rien pendant 10 s.
 
 ```sh
 npm install

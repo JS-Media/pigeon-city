@@ -1,12 +1,12 @@
 import * as THREE from 'three';
 import { predictImpact } from '../sim/ballistics';
-import type { GameState } from '../sim/game';
+import type { GameState, Splat } from '../sim/game';
+import { liveWorld, moverPose } from '../sim/traffic';
 import { FLIGHT } from '../sim/flight';
-import type { Hit } from '../sim/ballistics';
 import { groundHeight } from '../sim/world';
 import { CAMERA, cameraPitch, fovFor } from './camera';
 import { GROUND_HALF } from './ground';
-import { createBuilding, createCrumbs, createFountain, createPigeon, createTarget, mesh } from './models';
+import { bake, createBuilding, createCrumbs, createFountain, createPigeon, createTarget, mesh } from './models';
 
 export function createScene(canvas: HTMLCanvasElement, state: GameState) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -41,13 +41,23 @@ export function createScene(canvas: HTMLCanvasElement, state: GameState) {
     flat(size, 8, 0x495057, 0, -0.01, v);
   }
 
-  state.world.buildings.forEach((b, i) => scene.add(createBuilding(b, i)));
-  state.world.targets.forEach((t) => scene.add(createTarget(t)));
+  // Tout le décor immobile en un seul maillage.
+  const city = new THREE.Group();
+  state.world.buildings.forEach((b, i) => city.add(createBuilding(b, i)));
+  state.world.targets.forEach((t) => city.add(createTarget(t)));
   for (const f of state.world.fountains) {
     const g = createFountain();
     g.position.set(f.x, f.y, f.z);
-    scene.add(g);
+    city.add(g);
   }
+  scene.add(bake(city));
+
+  const movers = (state.world.movers ?? []).map((m) => {
+    const model = bake(createTarget({ id: m.id, kind: m.kind, pos: { x: 0, y: 0, z: 0 }, radius: 0, height: 0 }));
+    scene.add(model);
+    return { mover: m, model };
+  });
+  const byId = new Map(movers.map((m) => [m.mover.id, m.model]));
   const crumbs = state.world.crumbs.map((c) => {
     const g = createCrumbs();
     g.position.set(c.x, c.y, c.z);
@@ -68,7 +78,7 @@ export function createScene(canvas: HTMLCanvasElement, state: GameState) {
   const dropGeometry = new THREE.IcosahedronGeometry(0.18, 0);
   const splatGeometry = new THREE.IcosahedronGeometry(0.55, 0);
   const drops: THREE.Mesh[] = [];
-  const splats = new Map<Hit, THREE.Mesh>();
+  const splats = new Map<Splat, THREE.Mesh>();
   let time = 0;
   let placed = false;
   let pitch = 0;
@@ -85,6 +95,14 @@ export function createScene(canvas: HTMLCanvasElement, state: GameState) {
   function render(s: GameState, dt: number) {
     time += dt;
     const p = s.pigeon;
+    for (const { mover, model } of movers) {
+      const { pos, yaw, stunned } = moverPose(mover, s.reactions[mover.id], s.time);
+      // Touché : il sursaute. En marche : les piétons et les chiens sautillent.
+      const hop = stunned ? Math.abs(Math.sin(time * 12)) * 0.35
+        : mover.kind === 'voiture' ? 0 : Math.abs(Math.sin(time * 7 + mover.id)) * 0.08;
+      model.position.set(pos.x, hop, pos.z);
+      model.rotation.set(0, yaw, stunned ? Math.sin(time * 30) * 0.12 : 0);
+    }
     pigeon.group.position.set(p.pos.x, p.pos.y, p.pos.z);
     pigeon.group.rotation.y = p.yaw;
     const flap = Math.sin(time * (6 + p.speed * 0.6)) * 0.7;
@@ -100,7 +118,7 @@ export function createScene(canvas: HTMLCanvasElement, state: GameState) {
     if (!placed || back < CAMERA.back) camera.position.copy(goal);
     else camera.position.lerp(goal, 1 - Math.exp(-8 * dt));
 
-    const aim = predictImpact(p, s.wind, s.world);
+    const aim = predictImpact(p, s.wind, liveWorld(s.world, s.reactions, s.time));
     const wanted = cameraPitch(camera.position, p.pos, aim);
     pitch = placed ? pitch + (wanted - pitch) * (1 - Math.exp(-8 * dt)) : wanted;
     placed = true;
@@ -125,16 +143,18 @@ export function createScene(canvas: HTMLCanvasElement, state: GameState) {
     const alive = new Set(s.splats);
     for (const [hit, m] of splats) {
       if (!alive.has(hit)) {
-        scene.remove(m);
+        m.removeFromParent();
         splats.delete(hit);
       }
     }
     for (const hit of s.splats) {
       if (splats.has(hit)) continue;
-      const m = mesh(splatGeometry, 0xf8f9fa, hit.point.x, hit.point.y + 0.04, hit.point.z);
-      m.scale.set(1, 0.2, 1);
+      const carrier = hit.local && hit.targetId !== null ? byId.get(hit.targetId) : undefined;
+      const at = carrier ? hit.local! : hit.point;
+      const m = mesh(splatGeometry, 0xf8f9fa, at.x, at.y + 0.04, at.z);
+      m.scale.set(carrier ? 0.6 : 1, 0.2, carrier ? 0.6 : 1);
       splats.set(hit, m);
-      scene.add(m);
+      (carrier ?? scene).add(m);
     }
 
     crumbs.forEach((g, i) => (g.visible = s.crumbTimers[i] === 0));

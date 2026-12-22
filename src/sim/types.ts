@@ -12,7 +12,9 @@ export interface Controls {
 /** Immeuble : centre au sol, largeur (x), profondeur (z), hauteur. */
 export interface Box { x: number; z: number; w: number; d: number; h: number }
 
-export type TargetKind = 'personne' | 'voiture' | 'arbre' | 'monument';
+import type { Mover } from './traffic';
+
+export type TargetKind = 'personne' | 'voiture' | 'arbre' | 'monument' | 'chien';
 
 /** Tranche cylindrique d'une cible, entre deux hauteurs au-dessus de son pied. */
 export interface Part { radius: number; from: number; to: number }
@@ -22,4 +24,4 @@ export interface Target {
   parts?: Part[]; // forme précise ; sinon un seul cylindre radius × height
 }
 
-export interface World { buildings: Box[]; targets: Target[]; fountains: Vec3[]; crumbs: Vec3[] }
+export interface World { buildings: Box[]; targets: Target[]; fountains: Vec3[]; crumbs: Vec3[]; movers?: Mover[] }

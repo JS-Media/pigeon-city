@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Box, Target } from '../sim/types';
 
 const cache = new Map<number, THREE.MeshLambertMaterial>();
@@ -14,6 +15,31 @@ export function mesh(geometry: THREE.BufferGeometry, color: number, x = 0, y = 0
   m.castShadow = true;
   m.receiveShadow = true;
   return m;
+}
+
+const painted = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+
+/** Fusionne un groupe en un seul maillage coloré : un seul appel de dessin. */
+export function bake(group: THREE.Object3D): THREE.Mesh {
+  group.updateMatrixWorld(true);
+  const parts: THREE.BufferGeometry[] = [];
+  group.traverse((o) => {
+    if (!(o instanceof THREE.Mesh)) return;
+    const g: THREE.BufferGeometry = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
+    g.deleteAttribute('uv');
+    g.applyMatrix4(o.matrixWorld);
+    const { r, g: green, b } = (o.material as THREE.MeshLambertMaterial).color;
+    const colors = new Float32Array(g.attributes.position.count * 3);
+    for (let i = 0; i < colors.length; i += 3) colors.set([r, green, b], i);
+    g.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    parts.push(g);
+    o.geometry.dispose();
+  });
+  const merged = new THREE.Mesh(mergeGeometries(parts), painted);
+  parts.forEach((p) => p.dispose());
+  merged.castShadow = true;
+  merged.receiveShadow = true;
+  return merged;
 }
 
 const box = (w: number, h: number, d: number) => new THREE.BoxGeometry(w, h, d);
@@ -79,7 +105,14 @@ export function createTarget(t: Target): THREE.Group {
         g.add(wheel);
       }
     }
-    if (Math.abs(t.pos.z) > 40) g.rotation.y = Math.PI / 2; // garée le long d'une rue est-ouest
+  } else if (t.kind === 'chien') {
+    const fur = pick([0xbc6c25, 0x6f4e37, 0xfefae0], t.id);
+    g.add(mesh(box(0.35, 0.3, 0.7), fur, 0, 0.4, 0));
+    g.add(mesh(box(0.3, 0.3, 0.3), fur, 0, 0.6, -0.42));
+    g.add(mesh(box(0.08, 0.3, 0.08), fur, 0, 0.6, 0.38));
+    for (const x of [-0.12, 0.12]) {
+      for (const z of [-0.25, 0.25]) g.add(mesh(box(0.09, 0.3, 0.09), 0x343a40, x, 0.15, z));
+    }
   } else if (t.kind === 'arbre') {
     g.add(mesh(cylinder(0.3, 2.6), 0x7f5539, 0, 1.3, 0));
     g.add(mesh(blob(2), pick([0x2d6a4f, 0x40916c, 0x52b788], t.id), 0, 4, 0));

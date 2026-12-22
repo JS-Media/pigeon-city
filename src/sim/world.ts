@@ -1,7 +1,9 @@
+import { createMovers } from './traffic';
 import type { Box, Pigeon, Target, TargetKind, Vec3, World } from './types';
 
-const SIZES: Record<TargetKind, Pick<Target, 'radius' | 'height' | 'parts'>> = {
+export const SIZES: Record<TargetKind, Pick<Target, 'radius' | 'height' | 'parts'>> = {
   personne: { radius: 0.5, height: 1.8 },
+  chien: { radius: 0.45, height: 0.75 },
   voiture: {
     radius: 1.3, height: 1.5,
     parts: [{ radius: 1.3, from: 0, to: 0.95 }, { radius: 0.75, from: 0.95, to: 1.5 }],
@@ -40,9 +42,9 @@ export function createTestWorld(): World {
   const add = (kind: TargetKind, x: number, z: number) =>
     targets.push({ id: targets.length, kind, pos: ground(x, z), ...SIZES[kind] });
 
-  for (let i = 0; i < 12; i++) add('personne', -33 + i * 6, i % 2 ? 5 : -5);
-  [-30, -12, 14, 32].forEach((z) => add('voiture', 2.5, z));
-  [-26, 24].forEach((x) => add('voiture', x, -42.5));
+  // Les flâneurs immobiles et les voitures garées ; le reste circule (traffic.ts).
+  for (const [x, z] of [[-18, 8], [16, -10], [-9, -22], [20, 9]]) add('personne', x, z);
+  for (const x of [-41.5, 41.5]) for (const z of [-55, 55]) add('voiture', x, z);
   for (const sx of [-1, 1]) {
     for (const sz of [-1, 1]) {
       for (const [x, z] of [[12, 12], [28, 14], [14, 30]]) add('arbre', sx * x, sz * z);
@@ -53,6 +55,7 @@ export function createTestWorld(): World {
   return {
     buildings,
     targets,
+    movers: createMovers(),
     fountains: [ground(-24, -24), ground(24, 24)],
     crumbs: [
       ground(-8, 8), ground(8, -8), ground(-20, 36), ground(36, -20),

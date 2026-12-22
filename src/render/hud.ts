@@ -1,25 +1,45 @@
 import { RULES, type GameState } from '../sim/game';
+import { multiplier, type Scored } from '../sim/score';
+
+const NAMES: Record<Scored, string> = {
+  immeuble: 'Immeuble', arbre: 'Arbre', monument: 'Monument',
+  voiture: 'Voiture', personne: 'Passant', chien: 'Chien',
+};
 
 export function createHud(root: HTMLElement): { update(state: GameState): void } {
   root.innerHTML = `
+    <div class="popups" data-popups></div>
     <div class="panel score">
+      <div class="total"><b data-score></b> points <span data-combo></span></div>
       <div>Fientes : <b data-ammo></b></div>
       <div class="bar"><i data-bar></i></div>
       <div>Cibles touchées : <b data-hits></b></div>
     </div>
     <div class="panel help touch-help">
       Joystick : tourner et vitesse · ▲ ▼ : altitude<br>
+      Les cibles qui bougent valent double<br>
       Vole bas sur les miettes et les fontaines pour recharger
     </div>
     <div class="panel help keys-help">
       Z / S : accélérer, freiner · Q / D : tourner · Espace / Maj : monter, descendre<br>
-      Clic ou E : lâcher · Vole bas sur les miettes et les fontaines pour recharger
+      Clic ou E : lâcher · Les cibles qui bougent valent double<br> Vole bas sur les miettes et les fontaines pour recharger
     </div>`;
   const ammo = root.querySelector<HTMLElement>('[data-ammo]')!;
   const bar = root.querySelector<HTMLElement>('[data-bar]')!;
   const hits = root.querySelector<HTMLElement>('[data-hits]')!;
+  const score = root.querySelector<HTMLElement>('[data-score]')!;
+  const combo = root.querySelector<HTMLElement>('[data-combo]')!;
+  const popups = root.querySelector<HTMLElement>('[data-popups]')!;
+  let shown = '';
   return {
     update(s) {
+      score.textContent = String(s.score);
+      const mult = s.time <= s.combo.until ? multiplier(s.combo.count) : 1;
+      combo.textContent = mult > 1 ? `×${String(mult).replace('.', ',')}` : '';
+      const text = s.events.filter((e) => s.time - e.at < 2)
+        .map((e) => (e.points ? `+${e.points} ${NAMES[e.kind]} !` : `${NAMES[e.kind]} déjà repeint`))
+        .join('\n');
+      if (text !== shown) popups.textContent = shown = text;
       ammo.textContent = `${Math.floor(s.ammo)} / ${RULES.maxAmmo}`;
       bar.style.width = `${(s.ammo / RULES.maxAmmo) * 100}%`;
       hits.textContent = String(s.hits);

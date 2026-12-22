@@ -50,7 +50,7 @@ describe('collide contre un mur', () => {
 
 describe('createTestWorld', () => {
   const w = createTestWorld();
-  const count = (k: string) => w.targets.filter((t) => t.kind === k).length;
+  const count = (k: string) => [...w.targets, ...w.movers!].filter((t) => t.kind === k).length;
   it('respecte les quantités', () => {
     expect(w.buildings.length).toBeGreaterThanOrEqual(12);
     for (const b of w.buildings) {

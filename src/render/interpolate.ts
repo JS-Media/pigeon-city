@@ -7,6 +7,7 @@ export function interpolate(prev: GameState, next: GameState, alpha: number, ste
   const back = (1 - alpha) * step;
   return {
     ...next,
+    time: next.time - back,
     pigeon: {
       ...b,
       pos: { x: mix(a.pos.x, b.pos.x), y: mix(a.pos.y, b.pos.y), z: mix(a.pos.z, b.pos.z) },
