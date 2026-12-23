@@ -27,7 +27,7 @@ export function createLobby(root: HTMLElement, session: ReturnType<typeof connec
     </form>
     <div class="room" data-room hidden>
       <div>Salon <b data-salon></b> · <span data-clock></span></div>
-      <ol data-players></ol>
+      <ul data-players></ul>
       <div class="row">
         <button type="button" data-start>Commencer</button>
         <button type="button" class="quiet" data-leave>Quitter</button>
@@ -44,6 +44,7 @@ export function createLobby(root: HTMLElement, session: ReturnType<typeof connec
   let wanted = false; // l'écran d'entrée est demandé
   let dismissed: unknown = null; // classement déjà fermé
   let drawn = '';
+  let reopened: unknown = null; // perte de connexion déjà signalée
   name.value = remember();
 
   // Un appui sur ces écrans ne doit pas lâcher de fiente.
@@ -58,7 +59,10 @@ export function createLobby(root: HTMLElement, session: ReturnType<typeof connec
     enter(false);
   });
   $('create').addEventListener('click', () => enter(true));
-  $('close').addEventListener('click', () => (wanted = false));
+  $('close').addEventListener('click', () => {
+    wanted = false;
+    if (session.view.status === 'connecting') session.leave();
+  });
   $('start').addEventListener('click', () => session.start());
   $('again').addEventListener('click', () => session.start());
   $('dismiss').addEventListener('click', () => (dismissed = session.view.ranking));
@@ -74,6 +78,11 @@ export function createLobby(root: HTMLElement, session: ReturnType<typeof connec
     update() {
       const v = session.view;
       if (v.status === 'in') wanted = false;
+      if (v.lost && v !== reopened) {
+        reopened = v;
+        wanted = true;
+        code.value = v.lost;
+      }
       const host = v.players.find((p) => p.id === v.me)?.host ?? false;
       const clock = v.phase === 'lobby' ? (host ? 'à toi de lancer' : 'en attente')
         : v.phase === 'ended' ? 'terminé'
@@ -87,8 +96,11 @@ export function createLobby(root: HTMLElement, session: ReturnType<typeof connec
       $('room').hidden = v.status !== 'in';
       $('salon').textContent = v.code;
       $('clock').textContent = clock;
-      list($('players'), [...v.players].sort((a, b) => b.score - a.score)
-        .map((p) => `${p.name}${p.id === v.me ? ' (toi)' : ''} : ${p.score}`));
+      // En jeu, seulement les trois premiers et moi, pour dégager l'écran.
+      const ranked = [...v.players].sort((a, b) => b.score - a.score)
+        .map((p, i) => ({ p, text: `${i + 1}. ${p.name}${p.id === v.me ? ' (toi)' : ''} : ${p.score}` }))
+        .filter(({ p }, i) => v.phase !== 'playing' || i < 3 || p.id === v.me);
+      list($('players'), ranked.map((r) => r.text));
       $('start').hidden = !host || v.phase === 'playing';
       $('end').hidden = v.status !== 'in' || v.phase !== 'ended' || !v.ranking || v.ranking === dismissed;
       list($('ranking'), (v.ranking ?? []).map((p) => `${p.name} : ${p.score} points`));

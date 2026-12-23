@@ -30,15 +30,28 @@ curl http://127.0.0.1:8787/health   # doit répondre « pigeon-city »
 
 ## 4. Caddy
 
-Dans le bloc `jsgame.fr`, **avant** la règle qui sert les fichiers :
+Dans le bloc `jsgame.fr`, ajouter :
 
 ```
 redir /pigeon-city /pigeon-city/
-reverse_proxy /pigeon-city/ws 127.0.0.1:8787
+handle /pigeon-city/ws {
+	reverse_proxy 127.0.0.1:8787
+}
 ```
 
-Puis `sudo systemctl reload caddy`. La politique de sécurité actuelle du site
-(`connect-src 'self'`) autorise déjà cette connexion.
+Caddy classe lui-même les directives : la place de ce bloc ne suffit pas. Si le site a un
+`try_files` ou un `handle` qui attrape tout au premier niveau, ranger ces règles de fichiers
+dans leur propre `handle { … }`, sinon la connexion au salon n'atteint jamais le serveur.
+
+```sh
+sudo caddy validate --config /etc/caddy/Caddyfile
+sudo systemctl reload caddy
+curl -si --http1.1 -H 'Connection: Upgrade' -H 'Upgrade: websocket' -H 'Sec-WebSocket-Version: 13' \
+  -H 'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==' -H 'Origin: https://jsgame.fr' \
+  --max-time 3 https://jsgame.fr/pigeon-city/ws | head -1   # attendu : 101 Switching Protocols
+```
+
+La politique de sécurité actuelle du site (`connect-src 'self'`) autorise déjà cette connexion.
 
 ## 5. Vérifier
 

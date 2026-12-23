@@ -12,10 +12,11 @@ export interface RoomView {
   left: number;
   ranking: PlayerInfo[] | null;
   error: string;
+  lost: string; // code du salon perdu sans l'avoir voulu
 }
 
-const solo = (error = ''): RoomView =>
-  ({ status: 'solo', code: '', me: 0, players: [], phase: 'lobby', left: 300, ranking: null, error });
+const solo = (error = '', lost = ''): RoomView =>
+  ({ status: 'solo', code: '', me: 0, players: [], phase: 'lobby', left: 300, ranking: null, error, lost });
 
 /** Connexion au serveur de salons ; met à jour la partie locale. */
 export function connect(game: { get(): GameState; set(s: GameState): void }) {
@@ -44,7 +45,7 @@ export function connect(game: { get(): GameState; set(s: GameState): void }) {
         if (ws !== socket) return;
         const was = session.view;
         session.leave();
-        session.view = solo(was.error || (was.status === 'in' ? 'Connexion perdue.' : 'Multijoueur indisponible sur cette page.'));
+        session.view = solo(was.error || (was.status === 'in' ? 'Connexion perdue. Rejoins le salon avec son code.' : 'Multijoueur indisponible sur cette page.'), was.code);
       };
     },
     start: () => send({ t: 'start' }),
@@ -63,7 +64,8 @@ export function connect(game: { get(): GameState; set(s: GameState): void }) {
     },
     /** À chaque image : envoie ma position 20 fois par seconde au plus. */
     update(now: number) {
-      if (session.view.status !== 'in' || now - sentAt < 50) return;
+      // Réseau bloqué : inutile d'empiler des positions périmées.
+      if (session.view.status !== 'in' || now - sentAt < 50 || socket?.bufferedAmount) return;
       sentAt = now;
       send({ t: 'pos', p: game.get().pigeon });
     },

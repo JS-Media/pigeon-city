@@ -10,6 +10,7 @@ import { createTestWorld } from '../src/sim/world';
 export const ROUND = 300;
 export const MAX_PLAYERS = 8;
 const COOLDOWN = 0.3; // un peu sous celui du client, pour absorber le réseau
+const EARLY = 0.15; // avance tolérée quand le réseau regroupe deux tirs
 const REACH = 12; // écart toléré entre le tir et la dernière position reçue
 
 interface Player { id: number; name: string; pigeon: Pigeon | null; card: Scorecard; nextDrop: number }
@@ -22,11 +23,13 @@ export function parsePigeon(v: unknown): Pigeon | null {
   const { pos, yaw, speed } = p!;
   if (Math.abs(pos.x) > FLIGHT.halfSize || Math.abs(pos.z) > FLIGHT.halfSize) return null;
   if (pos.y < 0 || pos.y > FLIGHT.maxY || speed < 0 || speed > FLIGHT.maxSpeed) return null;
-  return { pos: { x: pos.x, y: pos.y, z: pos.z }, yaw, speed };
+  if (Math.abs(yaw) > 1e6) return null;
+  const turn = Math.abs(yaw) <= Math.PI ? yaw : Math.atan2(Math.sin(yaw), Math.cos(yaw));
+  return { pos: { x: pos.x, y: pos.y, z: pos.z }, yaw: turn, speed };
 }
 
 const cleanName = (name: unknown) =>
-  String(name ?? '').replace(/[\p{C}<>]/gu, '').trim().slice(0, 16).trim() || 'Pigeon';
+  (typeof name === 'string' ? name : '').replace(/[\p{C}<>]/gu, '').trim().slice(0, 16).trim() || 'Pigeon';
 
 export class Room {
   phase: Phase = 'lobby';
@@ -75,10 +78,10 @@ export class Room {
 
   drop(id: number, pigeon: Pigeon): boolean {
     const p = this.players.get(id);
-    if (!p?.pigeon || this.phase === 'ended' || this.time < p.nextDrop) return false;
+    if (!p?.pigeon || this.phase === 'ended' || this.time < p.nextDrop - EARLY) return false;
     const d = Math.hypot(pigeon.pos.x - p.pigeon.pos.x, pigeon.pos.y - p.pigeon.pos.y, pigeon.pos.z - p.pigeon.pos.z);
     if (d > REACH) return false;
-    p.nextDrop = this.time + COOLDOWN;
+    p.nextDrop = Math.max(this.time, p.nextDrop) + COOLDOWN;
     this.drops.push({ by: id, drop: spawnDrop(pigeon) });
     return true;
   }

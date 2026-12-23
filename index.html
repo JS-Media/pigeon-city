@@ -43,7 +43,8 @@
     /* Salon */
     #net { position: fixed; inset: 0; pointer-events: none; font: 15px system-ui, sans-serif; color: #1d3557; z-index: 2; }
     #net [hidden] { display: none !important; }
-    #net .sheet, #net .room { pointer-events: auto; background: #fffffff2; border-radius: 12px; box-shadow: 0 6px 24px #0004; }
+    #net .sheet, #net .room button { pointer-events: auto; }
+    #net .sheet, #net .room { background: #fffffff2; border-radius: 12px; box-shadow: 0 6px 24px #0004; }
     #net .sheet { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: min(300px, 86vw); max-height: 86vh; overflow: auto; padding: 16px; display: grid; gap: 10px; touch-action: pan-y; }
     #net .room { position: absolute; top: calc(12px + env(safe-area-inset-top)); right: 12px; padding: 8px 12px; max-width: 46vw; }
     #net input, #net button { font: inherit; font-size: 16px; padding: 8px 10px; border-radius: 8px; border: 1px solid #adb5bd; min-width: 0; }
@@ -53,6 +54,9 @@
     #net .row { display: flex; gap: 8px; }
     #net .row input { flex: 1; width: 0; text-transform: uppercase; }
     #net ol { margin: 6px 0; padding-left: 20px; overflow-wrap: anywhere; }
+    #net ul { margin: 6px 0; padding: 0; list-style: none; overflow-wrap: anywhere; }
+    /* Téléphone en paysage : en haut au milieu, loin des boutons. */
+    @media (orientation: landscape) { .touch #net .room { right: auto; left: 50%; transform: translateX(-50%); } }
     #net .error { color: #d62828; }
     .online .help, .online [data-multi] { display: none; }
   </style>

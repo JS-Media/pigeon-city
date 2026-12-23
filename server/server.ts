@@ -6,14 +6,27 @@ import { parsePigeon, Room } from './room';
 const MAX_ROOMS = 100;
 const MAX_PER_SECOND = 60; // messages par connexion
 const TICK = 50; // ms
+const FLOOD = 300; // au-delà, par seconde, on coupe
+const MAX_CONNECTIONS = 1000;
+const MAX_PER_ADDRESS = 16; // une famille ou des amis sur le même réseau
+const MAX_BUFFERED = 256 * 1024;
+const PING = 30_000;
+const IDLE_ROOM = 5 * 60_000;
 
-interface Table { room: Room; sockets: Map<number, WebSocket>; rosterIn: number }
+interface Table { room: Room; sockets: Map<number, WebSocket>; rosterIn: number; activeAt: number }
 
-const send = (ws: WebSocket, m: ServerMessage) => {
-  if (ws.readyState === ws.OPEN) ws.send(JSON.stringify(m));
+export const send = (ws: WebSocket, m: ServerMessage) => {
+  if (ws.readyState !== ws.OPEN) return;
+  // Un client qui ne lit plus ferait grossir la mémoire sans limite.
+  if (ws.bufferedAmount > MAX_BUFFERED) return ws.terminate();
+  ws.send(JSON.stringify(m));
 };
 
-export function startServer(options: { port: number; host?: string; origins?: string[] }) {
+const text = (v: unknown) => (typeof v === 'string' ? v : '');
+
+export function startServer(options: { port: number; host?: string; origins?: string[]; joinTimeout?: number }) {
+  const perAddress = new Map<string, number>();
+  const alive = new WeakSet<WebSocket>();
   const tables = new Map<string, Table>();
   const http = createServer((req, res) => {
     res.writeHead(req.url?.endsWith('/health') ? 200 : 404).end('pigeon-city');
@@ -35,15 +48,26 @@ export function startServer(options: { port: number; host?: string; origins?: st
   const roster = (t: Table) =>
     broadcast(t, { t: 'roster', players: t.room.roster(), phase: t.room.phase, left: t.room.left });
 
-  wss.on('connection', (ws) => {
+  wss.on('connection', (ws, request) => {
+    ws.on('error', () => ws.terminate());
+    // Derrière le serveur web, toutes les connexions viennent de 127.0.0.1 : l'adresse réelle est dans l'en-tête.
+    const address = String(request.headers['x-forwarded-for'] ?? '').split(',').at(-1)!.trim();
+    const open = (perAddress.get(address) ?? 0) + 1;
+    if (wss.clients.size > MAX_CONNECTIONS || (address && open > MAX_PER_ADDRESS)) return ws.terminate();
+    perAddress.set(address, open);
+    alive.add(ws);
+    ws.on('pong', () => alive.add(ws));
+    const unjoined = setTimeout(() => ws.terminate(), options.joinTimeout ?? 10_000);
     let table: Table | undefined;
     let code = '';
     let id = 0;
     let count = 0;
     const reset = setInterval(() => (count = 0), 1000);
-    ws.on('error', () => ws.terminate());
     ws.on('close', () => {
       clearInterval(reset);
+      clearTimeout(unjoined);
+      perAddress.set(address, perAddress.get(address)! - 1);
+      if (perAddress.get(address) === 0) perAddress.delete(address);
       if (!table) return;
       table.room.leave(id);
       table.sockets.delete(id);
@@ -51,29 +75,44 @@ export function startServer(options: { port: number; host?: string; origins?: st
       else roster(table);
     });
     ws.on('message', (data) => {
-      if (++count > MAX_PER_SECOND) return ws.close(1008, 'trop de messages');
+      // Une erreur sur un message ne doit jamais arrêter le serveur.
+      try {
+        handle(data);
+      } catch (error) {
+        console.error(error);
+        ws.terminate();
+      }
+    });
+
+    function handle(data: unknown) {
+      // Après une coupure, les messages arrivent en rafale : on ignore le surplus.
+      if (++count > FLOOD) return ws.terminate();
+      if (count > MAX_PER_SECOND) return;
       let m: any;
       try { m = JSON.parse(String(data)); } catch { return; }
       if (!m || typeof m !== 'object') return;
 
       if (!table) {
         if (m.t !== 'create' && m.t !== 'join') return;
-        let wanted = String(m.code ?? '').toUpperCase();
+        let wanted = text(m.code).toUpperCase();
         if (m.t === 'create') {
           if (tables.size >= MAX_ROOMS) return send(ws, { t: 'error', message: 'Trop de salons ouverts, réessaie plus tard.' });
           wanted = newCode();
         }
-        const found = m.t === 'create' ? { room: new Room(), sockets: new Map(), rosterIn: 0 } : tables.get(wanted);
+        const found = m.t === 'create' ? { room: new Room(), sockets: new Map(), rosterIn: 0, activeAt: Date.now() } : tables.get(wanted);
         if (!found) return send(ws, { t: 'error', message: 'Salon introuvable : vérifie le code.' });
-        const joined = found.room.join(m.name);
+        const joined = found.room.join(text(m.name));
         if (joined === null) return send(ws, { t: 'error', message: 'Ce salon est complet (8 joueurs).' });
         [table, code, id] = [found, wanted, joined];
         tables.set(code, table);
         table.sockets.set(id, ws);
+        table.activeAt = Date.now();
+        clearTimeout(unjoined);
         send(ws, { t: 'joined', code, id });
         return roster(table);
       }
 
+      table.activeAt = Date.now();
       if (m.t === 'start') {
         if (table.room.start(id)) {
           broadcast(table, { t: 'start', time: 0 });
@@ -89,15 +128,30 @@ export function startServer(options: { port: number; host?: string; origins?: st
         const { drop } = table.room.lastDrop()!;
         broadcast(table, { t: 'drop', by: id, drop });
       }
-    });
+    }
   });
+
+  // Les connexions muettes et les salons à l'abandon libèrent leur place.
+  const sweep = setInterval(() => {
+    for (const ws of wss.clients) {
+      if (!alive.has(ws)) ws.terminate();
+      else {
+        alive.delete(ws);
+        ws.ping();
+      }
+    }
+    for (const t of tables.values()) {
+      if (Date.now() - t.activeAt > IDLE_ROOM) t.sockets.forEach((ws) => ws.terminate());
+    }
+  }, PING);
 
   let last = Date.now();
   const loop = setInterval(() => {
     const now = Date.now();
     const dt = Math.min(0.25, (now - last) / 1000);
     last = now;
-    for (const t of tables.values()) {
+    for (const [code, t] of tables) {
+      try {
       const messages = t.room.tick(dt);
       messages.forEach((m) => {
         if (m.t !== 'splat') return broadcast(t, m);
@@ -111,6 +165,12 @@ export function startServer(options: { port: number; host?: string; origins?: st
         t.rosterIn = 1;
         roster(t);
       }
+      } catch (error) {
+        // Un salon en panne est fermé sans emporter les autres.
+        console.error(error);
+        t.sockets.forEach((ws) => ws.terminate());
+        tables.delete(code);
+      }
     }
   }, TICK);
 
@@ -121,6 +181,7 @@ export function startServer(options: { port: number; host?: string; origins?: st
         port: (http.address() as { port: number }).port,
         close: () => new Promise<void>((done) => {
           clearInterval(loop);
+          clearInterval(sweep);
           wss.clients.forEach((ws) => ws.terminate());
           wss.close();
           http.close(() => done());

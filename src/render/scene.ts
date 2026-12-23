@@ -100,6 +100,12 @@ export function createScene(canvas: HTMLCanvasElement, state: GameState) {
     for (const [id, r] of rivals) {
       if (present.has(id) && r.name === (names.get(id) ?? '')) continue;
       scene.remove(r.group);
+      r.group.traverse((o) => {
+        if (o instanceof THREE.Sprite) {
+          o.material.map?.dispose();
+          o.material.dispose();
+        }
+      });
       rivals.delete(id);
     }
     for (const o of s.others ?? []) {
@@ -115,7 +121,9 @@ export function createScene(canvas: HTMLCanvasElement, state: GameState) {
       // Les positions arrivent 20 fois par seconde : on glisse de l'une à l'autre.
       const k = 1 - Math.exp(-15 * dt);
       r.group.position.lerp(target.set(o.pos.x, o.pos.y, o.pos.z), k);
-      r.group.rotation.y += (o.yaw - r.group.rotation.y) * k;
+      // Par le plus court chemin : le cap reçu reste dans un seul tour.
+      const turn = o.yaw - r.group.rotation.y;
+      r.group.rotation.y += Math.atan2(Math.sin(turn), Math.cos(turn)) * k;
       const flap = Math.sin(time * 12 + o.id) * 0.7;
       r.wings[0].rotation.z = -flap;
       r.wings[1].rotation.z = flap;

@@ -15,7 +15,8 @@ export function applyServer(s: GameState, m: ServerMessage, me: number): GameSta
       return { ...s, time, skip: 0, others: m.players.filter((p) => p.id !== me) };
     }
     case 'drop':
-      return m.by === me ? s : { ...s, drops: [...s.drops, m.drop] };
+      // Borné : un onglet endormi ne fait pas tomber les tirs.
+      return m.by === me ? s : { ...s, drops: [...s.drops, m.drop].slice(-32) };
     case 'splat': {
       const next = {
         ...s,
