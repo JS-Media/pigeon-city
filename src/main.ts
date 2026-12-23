@@ -1,4 +1,6 @@
 import { createInput, mergeControls } from './input';
+import { connect } from './net/client';
+import { createLobby } from './net/lobby';
 import { createHud } from './render/hud';
 import { interpolate } from './render/interpolate';
 import { createScene } from './render/scene';
@@ -37,7 +39,19 @@ chip.addEventListener('pointerdown', (e) => {
   nextWeather();
 });
 window.addEventListener('keydown', (e) => {
-  if (e.key.toLowerCase() === 'm' && !e.repeat) nextWeather();
+  const typing = (e.target as HTMLElement | null)?.tagName === 'INPUT';
+  if (e.key.toLowerCase() === 'm' && !e.repeat && !typing) nextWeather();
+});
+
+const session = connect({
+  get: () => state,
+  set: (s) => (state = previous = s),
+});
+const lobby = createLobby(element('net'), session);
+element('hud').querySelector('[data-multi]')!.addEventListener('pointerdown', (e) => {
+  e.stopPropagation();
+  e.preventDefault(); // sinon le champ du pseudo perd aussitôt le focus
+  lobby.open();
 });
 
 let last = performance.now();
@@ -51,8 +65,11 @@ function frame(now: number) {
     previous = state;
     state = stepGame(state, mergeControls(input.read(), touch.read()), STEP);
     pending -= STEP;
+    if (state.cooldown > previous.cooldown) session.dropped(state.pigeon);
   }
-  scene.render(interpolate(previous, state, pending / STEP, STEP), dt);
+  session.update(now);
+  lobby.update();
+  scene.render(interpolate(previous, state, pending / STEP, STEP), dt, session.names);
   hud.update(state);
   requestAnimationFrame(frame);
 }

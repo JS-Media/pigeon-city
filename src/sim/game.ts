@@ -1,7 +1,8 @@
-import { spawnDrop, stepDrop, type Dropping, type Hit } from './ballistics';
+import { spawnDrop, stepDrop, type Dropping } from './ballistics';
 import { FLIGHT, stepFlight } from './flight';
-import { COMBO, scoreHit, type Combo, type Scored } from './score';
-import { liveWorld, moverPose, stun, type Reaction } from './traffic';
+import { resolveImpact, type Scorecard, type ScoreEvent, type Splat } from './impact';
+import type { Combo } from './score';
+import { liveWorld, type Reaction } from './traffic';
 import type { Controls, Pigeon, Vec3, World } from './types';
 import { PERIOD, RIVER, weatherAt } from './weather';
 import { collide, createTestWorld } from './world';
@@ -11,13 +12,12 @@ export const RULES = {
   drinkRate: 2, pickRadius: 2, fountainRadius: 4, fountainHeight: 4, maxDt: 0.1,
 } as const;
 
-const MAX_SPLATS = 200;
-const STUN = { personne: 3, voiture: 2, chien: 1.5 } as const;
+export const MAX_SPLATS = 200;
 
-/** `local` : position dans le repère de l'acteur touché, pour que la tache le suive. */
-export type Splat = Hit & { local?: Vec3 };
+export type { ScoreEvent, Splat } from './impact';
 
-export interface ScoreEvent { kind: Scored; points: number; combo: number; at: number }
+/** Un autre pigeon du salon. */
+export interface Remote { id: number; pos: Vec3; yaw: number }
 
 export interface GameState {
   pigeon: Pigeon;
@@ -36,6 +36,8 @@ export interface GameState {
   hits: number;
   wind: Vec3;
   skip: number; // avance donnée à la météo
+  online?: boolean; // en salon : le serveur décide des impacts
+  others?: Remote[];
 }
 
 export function createGame(world: World = createTestWorld()): GameState {
@@ -61,6 +63,7 @@ export function createGame(world: World = createTestWorld()): GameState {
 
 /** Passe au début de la météo suivante. */
 export function skipWeather(s: GameState): GameState {
+  if (s.online) return s;
   return { ...s, skip: s.skip + PERIOD - ((s.time + s.skip) % PERIOD) };
 }
 
@@ -84,9 +87,9 @@ export function stepGame(s: GameState, c: Controls, dt: number): GameState {
 
   const drops: Dropping[] = [];
   const splats = [...s.splats];
-  let { hits, score, combo, events } = s;
+  const { hits: h, score: sc, combo: cb, events: ev, dirty: di } = s;
+  let card: Scorecard = { hits: h, score: sc, combo: cb, events: ev, dirty: di };
   const reactions = { ...s.reactions };
-  const dirty = { ...s.dirty };
   const live = liveWorld(s.world, reactions, time);
   for (const d of flying) {
     const r = stepDrop(d, wind, step, live);
@@ -94,37 +97,11 @@ export function stepGame(s: GameState, c: Controls, dt: number): GameState {
       drops.push(r.drop);
       continue;
     }
-    const { point, targetId } = r.hit;
-    const target = live.targets.find((t) => t.id === targetId);
-    const building = target ? -1 : s.world.buildings.findIndex((b) =>
-      Math.abs(point.x - b.x) <= b.w / 2 + 1 && Math.abs(point.z - b.z) <= b.d / 2 + 1 && point.y > 0.6);
-    const mover = s.world.movers?.find((m) => m.id === targetId);
-    const splat: Splat = { ...r.hit };
-    let moving = false;
-    if (mover) {
-      const pose = moverPose(mover, reactions[mover.id], time);
-      moving = !pose.stunned;
-      const dx = point.x - pose.pos.x, dz = point.z - pose.pos.z;
-      const cos = Math.cos(pose.yaw), sin = Math.sin(pose.yaw);
-      splat.local = { x: dx * cos - dz * sin, y: point.y, z: dx * sin + dz * cos };
-      reactions[mover.id] = stun(reactions[mover.id], time, STUN[mover.kind as keyof typeof STUN]);
-    }
-    splats.push(splat);
-
-    const kind: Scored | null = target ? target.kind : building >= 0 ? 'immeuble' : null;
-    if (!kind) {
-      combo = { count: 0, until: 0 };
-      continue;
-    }
-    const key = target ? `t${target.id}` : `b${building}`;
-    let points = 0;
-    if (time >= (dirty[key] ?? 0)) {
-      ({ points, combo } = scoreHit(kind, moving, combo, time));
-      score += points;
-      hits += 1;
-      dirty[key] = time + COMBO.repaint;
-    }
-    events = [...events, { kind, points, combo: combo.count, at: time }].slice(-4);
+    // En salon, c'est le serveur qui juge l'impact.
+    if (s.online) continue;
+    const result = resolveImpact(s.world, live, r.hit, time, card, reactions);
+    card = result.card;
+    splats.push(result.splat);
   }
 
   const crumbTimers = s.crumbTimers.map((t, i) => {
@@ -146,6 +123,6 @@ export function stepGame(s: GameState, c: Controls, dt: number): GameState {
 
   return {
     ...s, pigeon, drops, splats: splats.slice(-MAX_SPLATS),
-    ammo, cooldown, crumbTimers, hits, time, reactions, dirty, score, combo, events, wind,
+    ammo, cooldown, crumbTimers, time, reactions, wind, ...card,
   };
 }

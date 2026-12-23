@@ -1,0 +1,16 @@
+[Unit]
+Description=Pigeon City, serveur de salons
+After=network.target
+
+[Service]
+ExecStart=/usr/bin/env node /opt/pigeon-city/main.mjs
+Environment=PORT=8787 HOST=127.0.0.1 ORIGINS=https://jsgame.fr
+DynamicUser=yes
+Restart=on-failure
+MemoryMax=256M
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+
+[Install]
+WantedBy=multi-user.target

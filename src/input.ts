@@ -11,7 +11,8 @@ export function createInput(target: EventTarget): { read(): Controls } {
 
   target.addEventListener('keydown', (e) => {
     const { code, repeat } = e as KeyboardEvent;
-    if (!USED.has(code)) return;
+    // Dans un champ (pseudo, code du salon), le clavier sert à écrire.
+    if (!USED.has(code) || (e.target as { tagName?: string } | null)?.tagName === 'INPUT') return;
     e.preventDefault();
     held.add(code);
     if (code === 'KeyE' && !repeat) tapped = true;

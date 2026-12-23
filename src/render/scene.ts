@@ -8,6 +8,7 @@ import { groundHeight } from '../sim/world';
 import { CAMERA, cameraPitch, fovFor } from './camera';
 import { GROUND_HALF } from './ground';
 import { createSky } from './sky';
+import { createLabel } from './label';
 import { bake, createFoliage, createRoofSnow, createBuilding, createCrumbs, createFountain, createPigeon, createTarget, mesh } from './models';
 
 const WHITE = new THREE.Color(0xf8f9fa);
@@ -92,6 +93,36 @@ export function createScene(canvas: HTMLCanvasElement, state: GameState) {
   const pigeon = createPigeon();
   scene.add(pigeon.group);
 
+  // Les autres pigeons du salon, avec leur pseudo.
+  const rivals = new Map<number, { group: THREE.Group; wings: THREE.Group[]; name: string }>();
+  function syncRivals(s: GameState, names: Map<number, string>, dt: number) {
+    const present = new Set((s.others ?? []).map((o) => o.id));
+    for (const [id, r] of rivals) {
+      if (present.has(id) && r.name === (names.get(id) ?? '')) continue;
+      scene.remove(r.group);
+      rivals.delete(id);
+    }
+    for (const o of s.others ?? []) {
+      let r = rivals.get(o.id);
+      if (!r) {
+        const name = names.get(o.id) ?? '';
+        const { group, wings } = createPigeon();
+        if (name) group.add(createLabel(name));
+        group.position.set(o.pos.x, o.pos.y, o.pos.z);
+        scene.add(group);
+        rivals.set(o.id, (r = { group, wings, name }));
+      }
+      // Les positions arrivent 20 fois par seconde : on glisse de l'une à l'autre.
+      const k = 1 - Math.exp(-15 * dt);
+      r.group.position.lerp(target.set(o.pos.x, o.pos.y, o.pos.z), k);
+      r.group.rotation.y += (o.yaw - r.group.rotation.y) * k;
+      const flap = Math.sin(time * 12 + o.id) * 0.7;
+      r.wings[0].rotation.z = -flap;
+      r.wings[1].rotation.z = flap;
+    }
+  }
+  const target = new THREE.Vector3();
+
   const reticle = new THREE.Mesh(
     new THREE.RingGeometry(0.6, 0.9, 20).rotateX(-Math.PI / 2),
     new THREE.MeshBasicMaterial({ color: 0xff006e, depthTest: false, transparent: true }),
@@ -116,8 +147,9 @@ export function createScene(canvas: HTMLCanvasElement, state: GameState) {
     camera.updateProjectionMatrix();
   }
 
-  function render(s: GameState, dt: number) {
+  function render(s: GameState, dt: number, names: Map<number, string> = new Map()) {
     time += dt;
+    syncRivals(s, names, dt);
     const p = s.pigeon;
     for (const { mover, model } of movers) {
       const { pos, yaw, stunned } = moverPose(mover, s.reactions[mover.id], s.time);

@@ -36,3 +36,14 @@ describe('createInput', () => {
     expect(input.read().drop).toBe(false);
   });
 });
+
+describe('saisie de texte', () => {
+  it('ne capte pas les touches tapées dans un champ', () => {
+    const field = Object.assign(new EventTarget(), { tagName: 'INPUT' });
+    const input = createInput(field);
+    const e = Object.assign(new Event('keydown', { cancelable: true }), { code: 'KeyE' });
+    field.dispatchEvent(e);
+    expect(input.read().drop).toBe(false);
+    expect(e.defaultPrevented).toBe(false);
+  });
+});

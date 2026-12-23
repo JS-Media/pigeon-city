@@ -23,3 +23,12 @@ Sur téléphone : joystick à gauche (tourner, vitesse), boutons à droite (mont
 Pour recharger, voler bas sur les miettes, près d'une fontaine ou au-dessus de la rivière (au nord).
 
 Météo : soleil, vent, pluie, automne, neige, 40 s chacune. La flèche indique où le vent pousse les tirs. Toucher le nom de la météo (ou la touche M) passe à la suivante.
+
+## Jouer à plusieurs
+
+```sh
+npm run build && npm run server   # dans un terminal
+npm run dev                       # dans un autre
+```
+
+« Jouer à plusieurs » crée un salon à code (8 joueurs, parties de 5 minutes). Installation sur un serveur : `deploy/README.md`.
