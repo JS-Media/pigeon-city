@@ -24,4 +24,4 @@ export interface Target {
   parts?: Part[]; // forme précise ; sinon un seul cylindre radius × height
 }
 
-export interface World { buildings: Box[]; targets: Target[]; fountains: Vec3[]; crumbs: Vec3[]; movers?: Mover[] }
+export interface World { buildings: Box[]; targets: Target[]; fountains: Vec3[]; crumbs: Vec3[]; movers?: Mover[]; lawns?: Vec3[] }

@@ -32,7 +32,7 @@ describe('stepFlight', () => {
   });
   it('reste dans le quartier', () => {
     const s = run({}, 60);
-    expect(Math.abs(s.pos.z)).toBeLessThanOrEqual(150);
+    expect(Math.abs(s.pos.z)).toBeLessThanOrEqual(500);
     expect(s.speed).toBeGreaterThan(0);
   });
 });

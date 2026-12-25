@@ -2,7 +2,7 @@ import type { Controls, Pigeon } from './types';
 
 export const FLIGHT = {
   minSpeed: 4, cruise: 10, maxSpeed: 22, accel: 8, turnRate: 2,
-  climbRate: 7, minY: 0.5, maxY: 80, halfSize: 150,
+  climbRate: 7, minY: 0.5, maxY: 80, halfSize: 500,
 } as const;
 
 const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));

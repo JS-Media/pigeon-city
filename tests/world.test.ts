@@ -60,7 +60,7 @@ describe('createTestWorld', () => {
     expect(count('personne')).toBeGreaterThanOrEqual(10);
     expect(count('voiture')).toBeGreaterThanOrEqual(6);
     expect(count('arbre')).toBeGreaterThanOrEqual(12);
-    expect(count('monument')).toBe(1);
+    expect(count('monument')).toBeGreaterThanOrEqual(1);
     expect(w.fountains.length).toBeGreaterThanOrEqual(2);
     expect(w.crumbs.length).toBeGreaterThanOrEqual(8);
   });

@@ -6,6 +6,7 @@ import { liveWorld, type Reaction } from './traffic';
 import type { Controls, Pigeon, Vec3, World } from './types';
 import { PERIOD, RIVER, weatherAt } from './weather';
 import { collide, createTestWorld } from './world';
+import { DROP_REACH, nearby } from './near';
 
 export const RULES = {
   maxAmmo: 10, cooldown: 0.35, crumbGain: 3, crumbRespawn: 20,
@@ -90,8 +91,9 @@ export function stepGame(s: GameState, c: Controls, dt: number): GameState {
   const { hits: h, score: sc, combo: cb, events: ev, dirty: di } = s;
   let card: Scorecard = { hits: h, score: sc, combo: cb, events: ev, dirty: di };
   const reactions = { ...s.reactions };
-  const live = liveWorld(s.world, reactions, time);
   for (const d of flying) {
+    // Seul ce qui entoure la goutte compte.
+    const live = liveWorld(nearby(s.world, d.pos.x, d.pos.z, DROP_REACH), reactions, time);
     const r = stepDrop(d, wind, step, live);
     if (!r.hit) {
       drops.push(r.drop);

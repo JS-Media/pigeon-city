@@ -92,6 +92,18 @@ export function createMovers(): Mover[] {
   return movers;
 }
 
+const boundsCache = new WeakMap<Mover['loop'], [number, number, number, number]>();
+/** Rectangle parcouru : [x min, z min, x max, z max]. */
+export function loopBounds(loop: Mover['loop']): [number, number, number, number] {
+  let b = boundsCache.get(loop);
+  if (!b) {
+    const xs = loop.map((p) => p[0]), zs = loop.map((p) => p[1]);
+    b = [Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs)];
+    boundsCache.set(loop, b);
+  }
+  return b;
+}
+
 /** Les acteurs vus comme des cibles, à l'heure donnée. */
 export function moverTargets(w: World, reactions: Record<number, Reaction>, time: number): Target[] {
   return (w.movers ?? []).map((m) => ({

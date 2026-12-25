@@ -1,3 +1,4 @@
+import { addDistricts } from './districts';
 import { createMovers } from './traffic';
 import type { Box, Pigeon, Target, TargetKind, Vec3, World } from './types';
 
@@ -26,7 +27,7 @@ const BODY = 1;
 
 const ground = (x: number, z: number): Vec3 => ({ x, y: 0, z });
 
-/** Quartier d'essai fixe. Les rues sont les axes x = 0, ±40 et z = 0, ±40. */
+/** La ville, toujours la même : le centre ci-dessous, puis les quartiers autour (districts.ts). */
 export function createTestWorld(): World {
   const buildings: Box[] = [];
   const centers = [-60, -20, 20, 60];
@@ -52,16 +53,19 @@ export function createTestWorld(): World {
   }
   add('monument', 24, -24);
 
-  return {
+  const world: World = {
     buildings,
     targets,
     movers: createMovers(),
+    lawns: [],
     fountains: [ground(-24, -24), ground(24, 24)],
     crumbs: [
       ground(-8, 8), ground(8, -8), ground(-20, 36), ground(36, -20),
       ground(0, -60), ground(0, 60), ground(-40, 0), ground(40, 0),
     ],
   };
+  addDistricts(world);
+  return world;
 }
 
 const covers = (b: Box, x: number, z: number, margin: number) =>

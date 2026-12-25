@@ -1,6 +1,7 @@
 import type { PlayerInfo, Phase, ServerMessage } from '../src/net/protocol';
 import { spawnDrop, stepDrop, type Dropping } from '../src/sim/ballistics';
 import { FLIGHT } from '../src/sim/flight';
+import { DROP_REACH, nearby } from '../src/sim/near';
 import { newScorecard, resolveImpact, type Scorecard } from '../src/sim/impact';
 import { liveWorld, type Reaction } from '../src/sim/traffic';
 import type { Pigeon, World } from '../src/sim/types';
@@ -97,9 +98,9 @@ export class Room {
   private step(dt: number, out: ServerMessage[]) {
     this.time += dt;
     if (this.drops.length) {
-      const live = liveWorld(this.world, this.reactions, this.time);
       const { wind } = weatherAt(this.time);
       this.drops = this.drops.flatMap(({ by, drop }) => {
+        const live = liveWorld(nearby(this.world, drop.pos.x, drop.pos.z, DROP_REACH), this.reactions, this.time);
         const r = stepDrop(drop, wind, dt, live);
         if (!r.hit) return [{ by, drop: r.drop }];
         const player = this.players.get(by);

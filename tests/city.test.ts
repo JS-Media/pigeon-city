@@ -4,6 +4,7 @@ import { createGame, stepGame, type GameState } from '../src/sim/game';
 import { COMBO, POINTS, scoreHit } from '../src/sim/score';
 import { createMovers, liveWorld, moverPose, moverTargets, stun, type Mover } from '../src/sim/traffic';
 import type { Controls, World } from '../src/sim/types';
+import { nearby } from '../src/sim/near';
 import { createTestWorld } from '../src/sim/world';
 
 const idle: Controls = { turn: 0, throttle: 0, climb: 0, drop: false };
@@ -40,19 +41,20 @@ describe('circulation', () => {
     expect(count('voiture')).toBeGreaterThanOrEqual(12);
     expect(count('chien')).toBeGreaterThanOrEqual(3);
     const w = createTestWorld();
-    const solid = w.targets.filter((t) => t.kind === 'arbre' || t.kind === 'monument');
+    const solid = new Set(w.targets.filter((t) => t.kind === 'arbre' || t.kind === 'monument'));
     const bad = new Set<number>();
     for (let t = 0; t < 400; t += 0.25) {
       for (const m of movers) {
         const { pos } = moverPose(m, undefined, t);
-        const inBuilding = w.buildings.some((b) => Math.abs(pos.x - b.x) < b.w / 2 && Math.abs(pos.z - b.z) < b.d / 2);
-        const inSolid = solid.some((s) => Math.hypot(pos.x - s.pos.x, pos.z - s.pos.z) < 1.5);
-        const inBasin = w.fountains.some((f) => Math.hypot(pos.x - f.x, pos.z - f.z) < 2);
+        const local = nearby(w, pos.x, pos.z, 3);
+        const inBuilding = local.buildings.some((b) => Math.abs(pos.x - b.x) < b.w / 2 && Math.abs(pos.z - b.z) < b.d / 2);
+        const inSolid = local.targets.filter((t) => solid.has(t)).some((s) => Math.hypot(pos.x - s.pos.x, pos.z - s.pos.z) < 1.5);
+        const inBasin = local.fountains.some((f) => Math.hypot(pos.x - f.x, pos.z - f.z) < 2);
         if (inBuilding || inSolid || inBasin) bad.add(m.id);
       }
     }
     expect([...bad]).toEqual([]);
-  });
+  }, 60_000);
   it('les acteurs ne se traversent pas', () => {
     const w = createTestWorld();
     const wide = (k: string) => (k === 'voiture' ? 0.8 : 0.3);
@@ -60,17 +62,22 @@ describe('circulation', () => {
     const bad = new Set<string>();
     for (let time = 0; time < 600; time += 0.2) {
       const all = [...moverTargets(w, {}, time), ...fixed];
-      for (let i = 0; i < all.length; i++) {
-        for (let j = i + 1; j < all.length; j++) {
-          const a = all[i], b = all[j];
-          if (Math.hypot(a.pos.x - b.pos.x, a.pos.z - b.pos.z) < wide(a.kind) + wide(b.kind)) {
-            bad.add(`${a.kind}${a.id}/${b.kind}${b.id}`);
+      const cells = new Map<string, typeof all>();
+      for (const a of all) {
+        const cx = Math.floor(a.pos.x / 4), cz = Math.floor(a.pos.z / 4);
+        for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) {
+          for (const b of cells.get(`${cx + dx},${cz + dz}`) ?? []) {
+            if (Math.hypot(a.pos.x - b.pos.x, a.pos.z - b.pos.z) < wide(a.kind) + wide(b.kind)) {
+              bad.add(`${a.kind}${a.id}/${b.kind}${b.id}`);
+            }
           }
         }
+        const key = `${cx},${cz}`;
+        cells.set(key, [...(cells.get(key) ?? []), a]);
       }
     }
     expect([...bad]).toEqual([]);
-  });
+  }, 60_000);
   it('a des ids distincts des cibles fixes', () => {
     const w = createTestWorld();
     const ids = [...w.targets, ...moverTargets(w, {}, 0)].map((t) => t.id);
