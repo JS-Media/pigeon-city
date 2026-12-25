@@ -40,15 +40,23 @@ export function createAudio() {
       if (typeof AudioContext === 'undefined') return;
       ctx = new AudioContext();
       out = new GainNode(ctx, { gain: muted ? 0 : 0.6 });
-      out.connect(ctx.destination);
+      // Plusieurs bruits à la fois ne doivent pas saturer.
+      out.connect(new DynamicsCompressorNode(ctx)).connect(ctx.destination);
       noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
       const data = noise.getChannelData(0);
       for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
       wind = loop('lowpass', 500);
       rain = loop('highpass', 2500);
     }
-    if (ctx.state === 'suspended') void ctx.resume();
+    // « suspended », ou « interrupted » sur iPhone après un verrouillage ou un appel.
+    if (ctx.state !== 'running' && !document.hidden) void ctx.resume().catch(() => {});
   }
+
+  // Onglet ou application en arrière-plan : silence.
+  document.addEventListener('visibilitychange', () => {
+    if (!ctx) return;
+    void (document.hidden ? ctx.suspend() : ctx.resume()).catch(() => {});
+  });
 
   /** Une note qui glisse de `from` à `to` Hz. */
   function tone(type: OscillatorType, from: number, to: number, duration: number, volume: number, delay = 0) {
@@ -56,6 +64,7 @@ export function createAudio() {
     const osc = new OscillatorNode(ctx!, { type });
     const gain = new GainNode(ctx!, { gain: 0 });
     osc.frequency.setValueAtTime(from, t);
+    gain.gain.setValueAtTime(0, t);
     osc.frequency.exponentialRampToValueAtTime(to, t + duration);
     gain.gain.linearRampToValueAtTime(volume, t + 0.01);
     gain.gain.exponentialRampToValueAtTime(0.001, t + duration);
@@ -69,8 +78,10 @@ export function createAudio() {
     const t = ctx!.currentTime + delay;
     const source = new AudioBufferSourceNode(ctx!, { buffer: noise });
     const filter = new BiquadFilterNode(ctx!, { type, frequency: from });
+    filter.frequency.setValueAtTime(from, t);
     filter.frequency.exponentialRampToValueAtTime(to, t + duration);
     const gain = new GainNode(ctx!, { gain: 0 });
+    gain.gain.setValueAtTime(0, t);
     gain.gain.linearRampToValueAtTime(volume, t + 0.008);
     gain.gain.exponentialRampToValueAtTime(0.001, t + duration);
     source.connect(filter).connect(gain).connect(out);

@@ -1,5 +1,5 @@
 import { createAudio } from './audio';
-import { detectEffects } from './effects';
+import { freshEffects } from './effects';
 import { createInput, mergeControls } from './input';
 import { connect } from './net/client';
 import { createLobby } from './net/lobby';
@@ -72,7 +72,8 @@ let last = performance.now();
 let pending = 0;
 function frame(now: number) {
   // Après un onglet masqué, on ne rattrape pas le temps perdu.
-  const dt = Math.min(Math.max(0, (now - last) / 1000), 0.1);
+  const gap = (now - last) / 1000;
+  const dt = Math.min(Math.max(0, gap), 0.1);
   last = now;
   pending += dt;
   while (pending >= STEP) {
@@ -82,7 +83,7 @@ function frame(now: number) {
     if (state.cooldown > previous.cooldown) session.dropped(state.pigeon);
   }
   session.update(now);
-  for (const e of detectEffects(seen, state)) {
+  for (const e of freshEffects(seen, state, gap)) {
     audio.play(e, state.pigeon.pos);
     scene.effect(e, state.pigeon.pos);
   }

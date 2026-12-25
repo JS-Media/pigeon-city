@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { detectEffects } from '../src/effects';
+import { detectEffects, freshEffects } from '../src/effects';
 import { createGame } from '../src/sim/game';
 import type { World } from '../src/sim/types';
 
@@ -31,5 +31,19 @@ describe('effets', () => {
   });
   it('signale les miettes picorées', () => {
     expect(detectEffects(base, { ...base, crumbTimers: [20] })).toEqual([{ t: 'crumbs' }]);
+  });
+});
+
+describe('retour sur le jeu', () => {
+  const splats = Array.from({ length: 40 }, () => ({ point: at(0), targetId: null }));
+  const events = [{ kind: 'chien' as const, points: 80, combo: 1, at: 1 }];
+  const later = { ...base, splats, events };
+  it('ne rejoue pas ce qui s’est passé pendant une absence', () => {
+    expect(freshEffects(base, later, 12)).toEqual([]);
+  });
+  it('n’en joue jamais plus de six à la fois, en gardant les points', () => {
+    const list = freshEffects(base, later, 1 / 60);
+    expect(list).toHaveLength(6);
+    expect(list.at(-1)).toEqual({ t: 'score', points: 80 });
   });
 });

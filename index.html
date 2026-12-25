@@ -57,6 +57,14 @@
     #net ul { margin: 6px 0; padding: 0; list-style: none; overflow-wrap: anywhere; }
     /* Téléphone en paysage : en haut au milieu, loin des boutons. */
     @media (orientation: landscape) { .touch #net .room { right: auto; left: 50%; transform: translateX(-50%); } }
+    /* Salon sur téléphone en portrait : sous le compteur. */
+    @media (orientation: portrait) { .touch #net .room { top: calc(236px + env(safe-area-inset-top)); max-width: 62vw; } }
+    /* Téléphone en paysage : compteur compact, aide en haut à droite, loin du joystick. */
+    @media (orientation: landscape) and (max-height: 500px) {
+      .touch .score { max-width: 250px; padding: 6px 10px; }
+      .touch .weather { display: inline-flex; margin: 4px 2px 0 0; padding: 2px 8px; }
+      .touch .touch-help { top: 12px; left: auto; right: 12px; max-width: calc(100vw - 345px); text-align: right; }
+    }
     #net .error { color: #d62828; }
     .online .help, .online [data-multi] { display: none; }
   </style>

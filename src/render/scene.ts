@@ -140,7 +140,7 @@ export function createScene(canvas: HTMLCanvasElement, state: GameState) {
         if (phone) {
           const shade = createBlobShadow();
           shade.scale.setScalar(m.kind === 'voiture' ? 2 : 0.6);
-          shade.position.y = 0.03;
+          shade.position.y = 0.07; // au-dessus des rues
           template.add(shade);
         }
         templates.set(key, template);
@@ -175,7 +175,7 @@ export function createScene(canvas: HTMLCanvasElement, state: GameState) {
         if (o instanceof THREE.Sprite) {
           o.material.map?.dispose();
           o.material.dispose();
-        }
+        } else if (o instanceof THREE.Mesh) o.geometry.dispose();
       });
       rivals.delete(id);
     }

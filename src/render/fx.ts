@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Effect } from '../effects';
 import type { Scored } from '../sim/score';
 import { hull, INK, toon } from './toon';
@@ -36,15 +37,11 @@ export function createSplat(): () => THREE.Mesh {
     const a = i * 1.05, r = 0.62 + (i % 3) * 0.14;
     parts.push(new THREE.IcosahedronGeometry(0.16 + (i % 2) * 0.08, 0).translate(Math.cos(a) * r, 0, Math.sin(a) * r));
   }
+  // Une seule forme : des centaines de taches restent légères à dessiner.
+  const shape = mergeGeometries(parts);
+  parts.forEach((p) => p.dispose());
   const white = toon({ color: 0xfffbe6 });
-  return () => {
-    const m = new THREE.Mesh(parts[0], white);
-    for (const g of parts) {
-      const piece = g === parts[0] ? m : new THREE.Mesh(g, white);
-      if (piece !== m) m.add(piece);
-    }
-    return m;
-  };
+  return () => new THREE.Mesh(shape, white);
 }
 
 /** Onomatopées et éclaboussures au point d'impact. */

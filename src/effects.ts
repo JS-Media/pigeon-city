@@ -27,3 +27,9 @@ export function detectEffects(before: GameState, after: GameState): Effect[] {
   if (after.crumbTimers.some((t, i) => t > 0 && before.crumbTimers[i] === 0)) out.push({ t: 'crumbs' });
   return out;
 }
+
+/** Les effets à jouer à cette image ; `gap` : secondes depuis la précédente. */
+export function freshEffects(before: GameState, after: GameState, gap: number): Effect[] {
+  // Au retour d'un onglet masqué, tout rejouer d'un coup ferait un vacarme.
+  return gap > 0.5 ? [] : detectEffects(before, after).slice(-6);
+}
