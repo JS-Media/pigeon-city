@@ -24,6 +24,10 @@ Pour recharger, voler bas sur les miettes, près d'une fontaine ou au-dessus de 
 
 Météo : soleil, vent, pluie, automne, neige, 40 s chacune. La flèche indique où le vent pousse les tirs. Toucher le nom de la météo (ou la touche M) passe à la suivante.
 
+## Son
+
+Bruitages synthétisés par le navigateur ; le bouton « Son » les coupe. Le son démarre au premier geste.
+
 ## Jouer à plusieurs
 
 ```sh

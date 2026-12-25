@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { amount, type Weather, type WeatherKind } from '../sim/weather';
 
 const SKY: Record<WeatherKind, number> = {
-  soleil: 0x9fd8ff, vent: 0xb8d4e8, pluie: 0x6c7a89, feuilles: 0xf2c9a0, neige: 0xc9d3dd,
+  soleil: 0x55c7ff, vent: 0xb8d4e8, pluie: 0x6c7a89, feuilles: 0xf2c9a0, neige: 0xc9d3dd,
 };
 const LIGHT: Record<WeatherKind, number> = { soleil: 1, vent: 0.9, pluie: 0.55, feuilles: 0.85, neige: 0.8 };
 

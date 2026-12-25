@@ -21,6 +21,7 @@ export function createHud(root: HTMLElement): { update(state: GameState): void }
       <div>Cibles touchées : <b data-hits></b></div>
       <button type="button" class="weather" data-weather><span data-kind></span> <i data-arrow>↑</i></button>
       <button type="button" class="weather" data-multi>👥 Jouer à plusieurs</button>
+      <button type="button" class="weather" data-sound aria-label="Son">🔊 Son</button>
     </div>
     <div class="panel help touch-help">
       Joystick : tourner et vitesse · ▲ ▼ : altitude<br>

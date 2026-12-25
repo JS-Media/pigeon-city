@@ -10,11 +10,14 @@ import { groundHeight } from '../sim/world';
 import { CAMERA, cameraPitch, fovFor } from './camera';
 import { GROUND_HALF } from './ground';
 import { createSky } from './sky';
+import type { Effect } from '../effects';
+import { createBlobShadow, createClouds, createFx, createSplat } from './fx';
+import { hull, INK, toon } from './toon';
 import { createLabel } from './label';
 import { bake, createFoliage, createRoofSnow, createBuilding, createCrumbs, createFountain, createPigeon, createTarget, mesh } from './models';
 
 const WHITE = new THREE.Color(0xf8f9fa);
-const WATER = 0x48a9d6;
+const WATER = 0x1eb6ff;
 const VIEW = 280; // au-delà, le brouillard cache tout
 const SECTOR = 160;
 const MOVER_VIEW = 140; // plus loin, un passant ne fait que quelques pixels
@@ -24,13 +27,14 @@ const AIM_REACH = 130; // le tir le plus long porte à environ 90 m
 export function createScene(canvas: HTMLCanvasElement, state: GameState) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
   const phone = window.matchMedia('(pointer: coarse)').matches;
-  renderer.shadowMap.enabled = true;
+  // Sur téléphone, des ombres rondes remplacent les vraies : bien plus fluide.
+  renderer.shadowMap.enabled = !phone;
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x9fd8ff);
   scene.fog = new THREE.Fog(0x9fd8ff, 100, VIEW - 20);
   const camera = new THREE.PerspectiveCamera(CAMERA.fov, 1, 0.5, VIEW);
 
-  const ambient = new THREE.HemisphereLight(0xdff3ff, 0x6b705c, 1.6);
+  const ambient = new THREE.HemisphereLight(0xffffff, 0x9a8fc0, 1.6);
   scene.add(ambient);
   const sun = new THREE.DirectionalLight(0xfff1d6, 2);
   sun.castShadow = true;
@@ -43,11 +47,11 @@ export function createScene(canvas: HTMLCanvasElement, state: GameState) {
 
   // Sol, pelouses et rues. Un matériau par couleur : la pluie et la neige en changent la teinte.
   const size = FLIGHT.halfSize * 2;
-  const grounds = new Map<number, { material: THREE.MeshLambertMaterial; dry: THREE.Color; snow: number }>();
+  const grounds = new Map<number, { material: THREE.MeshToonMaterial; dry: THREE.Color; snow: number }>();
   const groundMaterial = (color: number) => {
     let g = grounds.get(color);
     if (!g) {
-      const own = new THREE.MeshLambertMaterial({ color, flatShading: true });
+      const own = toon({ color });
       grounds.set(color, (g = { material: own, dry: own.color.clone(), snow: color === WATER ? 0.2 : 0.75 }));
     }
     return g.material;
@@ -60,14 +64,14 @@ export function createScene(canvas: HTMLCanvasElement, state: GameState) {
   };
   const flat = (w: number, d: number, color: number, x: number, y: number, z: number) =>
     ground(new THREE.BoxGeometry(w, 0.1, d), color, x, y, z);
-  flat(GROUND_HALF * 2, GROUND_HALF * 2, 0xcbc0b0, 0, -0.08, 0);
-  flat(72, 72, 0x95d5b2, 0, -0.05, 0);
+  flat(GROUND_HALF * 2, GROUND_HALF * 2, 0xffdc9a, 0, -0.08, 0);
+  flat(72, 72, 0x74dd55, 0, -0.05, 0);
   flat(GROUND_HALF * 2, RIVER.half * 2, WATER, 0, -0.06, RIVER.z); // sous les rues, qui font ponts
   const edge = Math.floor((FLIGHT.halfSize - 1) / 40) * 40;
   for (let v = -edge; v <= edge; v += 40) {
-    flat(8, size, 0x495057, v, -0.02, 0);
+    flat(8, size, 0x4b4a6b, v, -0.02, 0);
     // Pas de rue le long de la berge.
-    if (Math.abs(v - RIVER.z) > RIVER.half + 4) flat(size, 8, 0x495057, 0, -0.01, v);
+    if (Math.abs(v - RIVER.z) > RIVER.half + 4) flat(size, 8, 0x4b4a6b, 0, -0.01, v);
   }
 
   // Le décor immobile est découpé en secteurs : seuls ceux qu'on voit sont dessinés.
@@ -90,7 +94,7 @@ export function createScene(canvas: HTMLCanvasElement, state: GameState) {
   const lawns = state.world.lawns ?? [];
   for (const group of bySector(lawns, (l) => l)) {
     const parts = group.map((l) => new THREE.BoxGeometry(32, 0.1, 32).translate(l.x, -0.05, l.z));
-    ground(mergeGeometries(parts), 0x95d5b2, 0, 0, 0);
+    ground(mergeGeometries(parts), 0x74dd55, 0, 0, 0);
     parts.forEach((p) => p.dispose());
   }
 
@@ -118,6 +122,8 @@ export function createScene(canvas: HTMLCanvasElement, state: GameState) {
   const roofSnow = new THREE.Group();
   for (const group of bySector(state.world.buildings, (b) => b)) roofSnow.add(bake(createRoofSnow(group)));
   scene.add(roofSnow);
+  scene.add(createClouds(FLIGHT.halfSize));
+  const fx = createFx(scene);
   const sky = createSky(scene, sun, ambient, phone ? 350 : 700);
 
   // Les mobiles ne sont créés qu'à l'approche, et partagent leur forme entre semblables.
@@ -130,7 +136,13 @@ export function createScene(canvas: HTMLCanvasElement, state: GameState) {
       const key = `${m.kind}:${m.id % 60}`; // 60 : multiple du nombre de couleurs de chaque sorte
       let template = templates.get(key);
       if (!template) {
-        template = bake(createTarget({ id: m.id, kind: m.kind, pos: { x: 0, y: 0, z: 0 }, radius: 0, height: 0 }));
+        template = bake(createTarget({ id: m.id, kind: m.kind, pos: { x: 0, y: 0, z: 0 }, radius: 0, height: 0 }), 0.05);
+        if (phone) {
+          const shade = createBlobShadow();
+          shade.scale.setScalar(m.kind === 'voiture' ? 2 : 0.6);
+          shade.position.y = 0.03;
+          template.add(shade);
+        }
         templates.set(key, template);
       }
       models.set(m.id, (model = template.clone()));
@@ -138,7 +150,7 @@ export function createScene(canvas: HTMLCanvasElement, state: GameState) {
     }
     return model;
   }
-  const crumbTemplate = bake(createCrumbs());
+  const crumbTemplate = bake(createCrumbs(), 0.04);
   const crumbs = state.world.crumbs.map((c) => {
     const g = crumbTemplate.clone();
     g.position.set(c.x, c.y, c.z);
@@ -148,6 +160,9 @@ export function createScene(canvas: HTMLCanvasElement, state: GameState) {
 
   const pigeon = createPigeon();
   scene.add(pigeon.group);
+  const shadow = createBlobShadow();
+  shadow.visible = phone;
+  scene.add(shadow);
 
   // Les autres pigeons du salon, avec leur pseudo.
   const rivals = new Map<number, { group: THREE.Group; wings: THREE.Group[]; name: string }>();
@@ -194,8 +209,9 @@ export function createScene(canvas: HTMLCanvasElement, state: GameState) {
   reticle.renderOrder = 1;
   scene.add(reticle);
 
-  const dropGeometry = new THREE.IcosahedronGeometry(0.18, 0);
-  const splatGeometry = new THREE.IcosahedronGeometry(0.55, 0);
+  const dropGeometry = new THREE.IcosahedronGeometry(0.22, 0);
+  const dropEdge = hull(dropGeometry, 0.06);
+  const newSplat = createSplat();
   const drops: THREE.Mesh[] = [];
   const splats = new Map<Splat, THREE.Mesh>();
   let time = 0;
@@ -225,15 +241,19 @@ export function createScene(canvas: HTMLCanvasElement, state: GameState) {
       }
       const model = modelOf(mover);
       // Touché : il sursaute. En marche : les piétons et les chiens sautillent.
-      const hop = stunned ? Math.abs(Math.sin(time * 12)) * 0.35
+      const hop = stunned ? Math.abs(Math.sin(time * 12)) * 0.7
         : mover.kind === 'voiture' ? 0 : Math.abs(Math.sin(time * 7 + mover.id)) * 0.08;
       model.visible = true;
       model.castShadow = away < SHADOW_VIEW;
       model.position.set(pos.x, hop, pos.z);
-      model.rotation.set(0, yaw, stunned ? Math.sin(time * 30) * 0.12 : 0);
+      // En marchant, on se dandine.
+      const waddle = mover.kind === 'voiture' ? 0 : Math.sin(time * 7 + mover.id) * 0.1;
+      model.rotation.set(0, yaw, stunned ? Math.sin(time * 30) * 0.2 : waddle);
     }
     pigeon.group.position.set(p.pos.x, p.pos.y, p.pos.z);
     pigeon.group.rotation.y = p.yaw;
+    shadow.position.set(p.pos.x, groundHeight(s.world, p.pos.x, p.pos.z) + 0.07, p.pos.z);
+    fx.update(dt);
     const flap = Math.sin(time * (6 + p.speed * 0.6)) * 0.7;
     pigeon.wings[0].rotation.z = -flap;
     pigeon.wings[1].rotation.z = flap;
@@ -271,6 +291,7 @@ export function createScene(canvas: HTMLCanvasElement, state: GameState) {
 
     while (drops.length < s.drops.length) {
       const m = mesh(dropGeometry, 0xffffff);
+      m.add(new THREE.Mesh(dropEdge, INK));
       drops.push(m);
       scene.add(m);
     }
@@ -292,9 +313,10 @@ export function createScene(canvas: HTMLCanvasElement, state: GameState) {
       const mover = hit.local && hit.targetId !== null ? movers.get(hit.targetId) : undefined;
       const carrier = mover && modelOf(mover);
       const at = carrier ? hit.local! : hit.point;
-      const m = mesh(splatGeometry, 0xf3eac2, at.x, at.y + 0.04, at.z);
-      m.scale.set(carrier ? 0.6 : 1, 0.2, carrier ? 0.6 : 1);
-      m.castShadow = false;
+      const m = newSplat();
+      m.position.set(at.x, at.y + 0.08, at.z);
+      m.rotation.y = hit.point.x * 7;
+      m.scale.set(carrier ? 0.7 : 1.15, 0.22, carrier ? 0.7 : 1.15);
       splats.set(hit, m);
       (carrier ?? scene).add(m);
     }
@@ -304,5 +326,6 @@ export function createScene(canvas: HTMLCanvasElement, state: GameState) {
   }
 
   resize();
-  return { render, resize };
+  const effect = (e: Effect, at: { x: number; z: number }) => fx.spawn(e, at);
+  return { render, resize, effect };
 }

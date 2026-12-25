@@ -1,3 +1,5 @@
+import { createAudio } from './audio';
+import { detectEffects } from './effects';
 import { createInput, mergeControls } from './input';
 import { connect } from './net/client';
 import { createLobby } from './net/lobby';
@@ -54,6 +56,18 @@ element('hud').querySelector('[data-multi]')!.addEventListener('pointerdown', (e
   lobby.open();
 });
 
+const audio = createAudio();
+for (const type of ['pointerdown', 'touchend', 'keydown']) window.addEventListener(type, audio.unlock, { capture: true });
+const soundButton = document.querySelector<HTMLElement>('[data-sound]')!;
+const showSound = () => (soundButton.textContent = audio.muted ? '🔇 Son coupé' : '🔊 Son');
+soundButton.addEventListener('pointerdown', (e) => {
+  e.stopPropagation();
+  audio.toggle();
+  showSound();
+});
+showSound();
+
+let seen = state; // dernier état dont les effets ont été joués
 let last = performance.now();
 let pending = 0;
 function frame(now: number) {
@@ -68,6 +82,12 @@ function frame(now: number) {
     if (state.cooldown > previous.cooldown) session.dropped(state.pigeon);
   }
   session.update(now);
+  for (const e of detectEffects(seen, state)) {
+    audio.play(e, state.pigeon.pos);
+    scene.effect(e, state.pigeon.pos);
+  }
+  seen = state;
+  audio.update(state);
   lobby.update();
   scene.render(interpolate(previous, state, pending / STEP, STEP), dt, session.names);
   hud.update(state);
