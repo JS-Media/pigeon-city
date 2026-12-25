@@ -20,7 +20,7 @@ Un jeu dans le navigateur, en monde ouvert, drôle et immédiat, à partager ent
 ## Non-objectifs (première version)
 
 - Rendu réaliste ou haut de gamme.
-- Mobile et manette.
+- Manette. (Le téléphone, d'abord exclu, a été ajouté à la demande de l'utilisateur : joystick et boutons tactiles.)
 - Comptes, classement permanent, boutique, personnalisation.
 - Une ville copiée d'un lieu réel.
 
@@ -32,7 +32,7 @@ Un jeu dans le navigateur, en monde ouvert, drôle et immédiat, à partager ent
 
 ## Contraintes
 
-- Navigateur sur ordinateur, clavier et souris.
+- Navigateur sur ordinateur (clavier et souris) et sur téléphone (tactile).
 - Le multijoueur demande un serveur hébergé en ligne (hébergeur non choisi).
 
 ## Approches
