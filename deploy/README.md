@@ -3,6 +3,14 @@
 Ces instructions supposent un serveur Linux avec Caddy et un accès administrateur.
 **Elles n'ont pas été essayées sur jsgame.fr** : adapter les chemins à l'organisation du serveur.
 
+## Installation automatique
+
+Copier sur le serveur un dossier contenant `jeu/` (le contenu de `dist/`), `main.mjs`, `pigeon-city.service`
+et `installer.sh`, puis lancer `bash installer.sh`. Le script demande confirmation, rend le jeu public
+(sans compte), sauvegarde Caddy et revient en arrière si une page existante change.
+
+Les étapes à la main sont décrites ci-dessous.
+
 ## 1. Construire (sur une machine avec Node.js 22)
 
 ```sh
